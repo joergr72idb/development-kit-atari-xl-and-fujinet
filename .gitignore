@@ -8,6 +8,9 @@ build/
 *.lst
 *.map
 
+# Python
+__pycache__/
+
 # Editor
 .vscode/
 .idea/

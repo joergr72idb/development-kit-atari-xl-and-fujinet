@@ -1,0 +1,187 @@
+diff --git a/src/atari.c b/src/atari.c
+index 63910a89..a36c276f 100644
+--- a/src/atari.c
++++ b/src/atari.c
+@@ -1066,6 +1066,10 @@ int Atari800_Initialise(int *argc, char *argv[])
+ #ifdef CTRL_C_HANDLER
+ 	/* Install CTRL-C Handler */
+ 	signal(SIGINT, sigint_handler);
++	/* kit: ATARI800_KIT_STOPPED set - enter the monitor before the first frame, so breakpoints
++	   can be set before the program runs (tools/xl_ctl.py --stopped) */
++	if (getenv("ATARI800_KIT_STOPPED") != NULL)
++		sigint_flag = TRUE;
+ #endif
+ 
+ #ifdef __PLUS
+diff --git a/src/input.c b/src/input.c
+index c0694f4b..97276f30 100644
+--- a/src/input.c
++++ b/src/input.c
+@@ -426,9 +426,46 @@ static UBYTE mouse_step(void)
+ 	return r;
+ }
+ 
++/* kit (development-kit-atari-xl-and-fujinet): input from the monitor's KITIN command, for
++   tools/xl_ctl.py and an AI agent (tools/xl_mcp.py). Each entry holds the keyboard, console keys,
++   joysticks and triggers for a number of frames, the way -playback gives them; without entries
++   the input comes from the keyboard and joysticks as always. */
++#define KIT_INPUT_MAX 256
++static struct {
++	int key, consol, port[2], trig[4], frames;
++} kit_input[KIT_INPUT_MAX];
++static int kit_input_head = 0, kit_input_count = 0;
++
++int INPUT_KitQueue(int key, int consol, int port0, int port1, int trig0, int trig1, int frames)
++{
++	int n;
++	if (kit_input_count >= KIT_INPUT_MAX || frames <= 0)
++		return FALSE;
++	n = (kit_input_head + kit_input_count++) % KIT_INPUT_MAX;
++	kit_input[n].key = key;
++	kit_input[n].consol = consol;
++	kit_input[n].port[0] = port0;
++	kit_input[n].port[1] = port1;
++	kit_input[n].trig[0] = trig0;
++	kit_input[n].trig[1] = trig1;
++	kit_input[n].trig[2] = 1;
++	kit_input[n].trig[3] = 1;
++	kit_input[n].frames = frames;
++	return TRUE;
++}
++
++int INPUT_KitPending(void)
++{
++	int i, frames = 0;
++	for (i = 0; i < kit_input_count; i++)
++		frames += kit_input[(kit_input_head + i) % KIT_INPUT_MAX].frames;
++	return frames;
++}
++
+ void INPUT_Frame(void)
+ {
+ 	int i;
++	int kit = kit_input_count > 0;	/* kit: this frame's input from KITIN */
+ 	static int last_key_code = AKEY_NONE;
+ 	static int last_key_break = 0;
+ 	static UBYTE last_stick[4] = {INPUT_STICK_CENTRE, INPUT_STICK_CENTRE, INPUT_STICK_CENTRE, INPUT_STICK_CENTRE};
+@@ -466,6 +503,11 @@ void INPUT_Frame(void)
+ 		gzprintf(recordfp, "%d %d %d ", INPUT_key_code, INPUT_key_shift, INPUT_key_consol);
+ 	}
+ #endif
++	if (kit) {
++		INPUT_key_code = kit_input[kit_input_head].key;
++		INPUT_key_shift = (INPUT_key_code >= 0 && (INPUT_key_code & AKEY_SHFT)) ? 1 : 0;
++		INPUT_key_consol = kit_input[kit_input_head].consol;
++	}
+ 	i = Atari800_machine_type == Atari800_MACHINE_5200 ? INPUT_key_shift : (INPUT_key_code == AKEY_BREAK);
+ 	if (i && !last_key_break) {
+ 		if (POKEY_IRQEN & 0x80) {
+@@ -554,6 +596,8 @@ void INPUT_Frame(void)
+ 	}
+ #endif
+ 
++	if (kit)
++		i = kit_input[kit_input_head].port[0];
+ 	STICK[0] = i & 0x0f;
+ 	STICK[1] = (i >> 4) & 0x0f;
+ #ifdef EVENT_RECORDING
+@@ -568,6 +612,8 @@ void INPUT_Frame(void)
+ 		gzprintf(recordfp,"%d ",i);
+ 	}
+ #endif
++	if (kit)
++		i = kit_input[kit_input_head].port[1];
+ 	STICK[2] = i & 0x0f;
+ 	STICK[3] = (i >> 4) & 0x0f;
+ 
+@@ -610,6 +656,8 @@ void INPUT_Frame(void)
+ 			gzprintf(recordfp,"%d ",TRIG_input[i]);
+ 		}
+ #endif
++		if (kit)
++			TRIG_input[i] = kit_input[kit_input_head].trig[i];
+ 		if ((INPUT_joy_autofire[i] == INPUT_AUTOFIRE_FIRE && !TRIG_input[i]) || (INPUT_joy_autofire[i] == INPUT_AUTOFIRE_CONT))
+ 			TRIG_input[i] = (Atari800_nframes & 2) ? 1 : 0;
+ 	}
+@@ -872,6 +920,11 @@ void INPUT_Frame(void)
+ 		GTIA_TRIG[3] = TRIG_input[3];
+ 	}
+ 
++	if (kit && --kit_input[kit_input_head].frames <= 0) {	/* kit: this entry is done */
++		kit_input_head = (kit_input_head + 1) % KIT_INPUT_MAX;
++		kit_input_count--;
++	}
++
+ #ifdef EVENT_RECORDING
+ 	update_adler32_of_screen();
+ #endif
+diff --git a/src/input.h b/src/input.h
+index d106c759..a2095f4f 100644
+--- a/src/input.h
++++ b/src/input.h
+@@ -81,6 +81,9 @@ extern int INPUT_cx85;      /* emulate CX85 numeric keypad */
+ int INPUT_Initialise(int *argc, char *argv[]);
+ void INPUT_Exit(void);
+ void INPUT_Frame(void);
++/* kit: KITIN in the monitor (see input.c) */
++int INPUT_KitQueue(int key, int consol, int port0, int port1, int trig0, int trig1, int frames);
++int INPUT_KitPending(void);
+ void INPUT_Scanline(void);
+ void INPUT_SelectMultiJoy(int no);
+ void INPUT_CenterMousePointer(void);
+diff --git a/src/monitor.c b/src/monitor.c
+index 082fbd2d..1a5d2f94 100644
+--- a/src/monitor.c
++++ b/src/monitor.c
+@@ -46,6 +46,8 @@
+ #include "memory.h"
+ #include "cartridge.h"
+ #include "monitor.h"
++#include "input.h"	/* kit: KITIN */
++#include "screen.h"	/* kit: SCREENSHOT */
+ #include "pia.h"
+ #include "pokey.h"
+ #include "util.h"
+@@ -720,6 +722,7 @@ static void safe_gets(char *buffer, size_t size, char const *prompt)
+ 	}
+ #else
+ 	fputs(prompt, stdout);
++	fflush(stdout);	/* kit: the prompt also when stdout is a pipe (tools/xl_ctl.py waits for it) */
+ 	if (fgets(buffer, size, stdin) == NULL)
+ 		buffer[0] = 0;
+ #endif
+@@ -4006,6 +4009,34 @@ int MONITOR_Run(void)
+ 			addr = assembler(addr);
+ 		}
+ #endif
++		/* kit (development-kit-atari-xl-and-fujinet), for tools/xl_ctl.py:
++		   KITIN key consol port0 port1 trig0 trig1 frames (hex) - input for the next frames, after
++		   what is queued already (key: an AKEY code, FFFF = none, FFFB = BREAK; consol: 7 = no
++		   console key; port: FF = both sticks centred; trig: 1 = not pressed); KITPENDING - the
++		   queued frames; SCREENSHOT file - the last frame as PNG (or PCX) */
++		else if (strcmp(t, "KITIN") == 0) {
++			UWORD v[7];
++			int n;
++			for (n = 0; n < 7 && get_hex(&v[n]); n++)
++				;
++			if (n < 7)
++				printf("KITIN key consol port0 port1 trig0 trig1 frames\n");
++			else if (INPUT_KitQueue(v[0] >= 0x8000 ? (int) v[0] - 0x10000 : v[0], v[1], v[2], v[3], v[4], v[5], v[6]))
++				printf("kit input queued: %d frames\n", INPUT_KitPending());
++			else
++				printf("kit input queue full\n");
++		}
++		else if (strcmp(t, "KITPENDING") == 0)
++			printf("kit input pending: %d frames\n", INPUT_KitPending());
++		else if (strcmp(t, "SCREENSHOT") == 0) {
++			char *f = get_token();
++			if (f == NULL)
++				printf("SCREENSHOT filename\n");
++			else if (Screen_SaveScreenshot(f, FALSE))
++				printf("screenshot saved: %s\n", f);
++			else
++				printf("screenshot failed: %s\n", f);
++		}
+ 		else if (strcmp(t, "DEC") == 0) {
+ 			if(get_hex(&addr))
+ 				hex_to_dec(addr);

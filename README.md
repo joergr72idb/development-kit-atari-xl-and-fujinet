@@ -13,7 +13,7 @@ carries a `Co-Authored-By: Claude` line. The tools it builds are other people's 
 | [cc65](https://github.com/cc65/cc65) | V2.19 (git) | C compiler (`cl65`) and the **ca65** assembler |
 | [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib) | 5.1.0 | C library for the FujiNet (network, SD card, clock, …) |
 | [FastBasic](https://github.com/dmsc/fastbasic) | 4.8.1 | Modern structured BASIC, cross-compiled to `.xex` |
-| [atari800](https://github.com/atari800/atari800) | master 98cc2dc (after 7.2.1) | Emulator with NetSIO (needed to talk to FujiNet-PC); the master commit adds `-record-video`, used by `make shot` |
+| [atari800](https://github.com/atari800/atari800) | master 98cc2dc (after 7.2.1) | Emulator with NetSIO (needed to talk to FujiNet-PC); the master commit adds `-record-video`, used by `make shot`. With the kit's patch for `make mcp` (see below) |
 | [FujiNet-PC](https://github.com/FujiNetWIFI/fujinet-firmware) | 1.6.1 | The FujiNet firmware as a Mac/Linux program |
 
 ```
@@ -67,6 +67,7 @@ make run JOY=1                 # with joystick 0 on the cursor keys, fire = Spac
 make stop                      # stops this kit's FujiNet-PC
 make shot                      # headless run, no window: last frame -> build/shot.png (needs ffmpeg)
 make shot XEX=my.xex FRAMES=900 KEYS='wait 300; type Hello; key RETURN; joy up+fire 20'
+make mcp                       # FujiNet-PC + atari800 for an AI agent (see "Debugging with an AI agent")
 ```
 
 `make shot` is for checking a program without watching it (scripts, AI assistants): atari800 runs
@@ -105,6 +106,64 @@ Samples in `samples/`:
   > the new loop function for developing. You can build it as a sample in the toolchain for Atari.
 
 `opt/fastbasic/fastbasic.atr` is the FastBasic IDE for the Atari itself (boot it as a disk).
+
+## Debugging with an AI agent (MCP)
+
+`tools/xl_mcp.py` is an [MCP](https://modelcontextprotocol.io) server (stdio, Python standard
+library only) that lets an AI agent such as Claude Code drive the emulated Atari and debug a
+program in it. `make mcp` starts FujiNet-PC and atari800 (like `make run`) through
+`tools/xl_ctl.py`, which holds atari800's monitor on a pipe and offers it on a control socket
+(`build/mcp/ctl.sock`, owner-only).
+
+```sh
+make mcp                              # the C sample in a window
+make mcp XEX=build/demo.xex           # another program
+make mcp MCP_HIDDEN=1                 # no window; MCP_STOPPED=1: stopped at power-on
+```
+
+The kit's `.mcp.json` registers the server as `atari-xl` for Claude Code started in this folder
+(it asks once whether to use it). `make mcp` has to be running before the agent uses the tools.
+
+| Tools | |
+|---|---|
+| `screen_text`, `screenshot`, `type_text`, `press_key`, `joystick`, `run_frames`, `quit` | the Atari as a user sees it. `screen_text` reads the text lines from memory through ANTIC's display list; keys with Shift/Control, START/SELECT/OPTION, both joysticks with fire; `run_frames` counts emulated frames |
+| `registers`, `read_memory`, `write_memory`, `disassemble`, `history` | addresses as `$2000`, `0x2000`, `#8192` or a label (`main` = cc65's `_main`); the disassembly with OS names (`CH`, `DDEVIC`) and the program's labels; `history` = the last 64 instructions |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | execute (`addr`), memory read/write (`watch`: `write:$2FC`) and register conditions (`A=3`); `step` into / over (a JSR as one) / out (to the RTS) |
+| `start_program`, `load_labels` | restart atari800 (and FujiNet-PC) stopped at power-on, load labels, run to `main` |
+| `monitor` | any other command of atari800's monitor (`DLIST`, `ANTIC`, `POKEY`, `STACK`, ...) |
+
+Labels: ld65's label file, `cl65 ... -Ln NAME.lbl` (the kit's samples: `build/NAME.lbl`).
+fujinet-lib comes without debug information, so its functions have no labels - but every FujiNet
+command goes through the OS's SIOV ($E459), with the command block at $0300.
+
+A session with the C sample (tested 2026-12-09 on Debian 13, with and without a window):
+
+| Tool call | Answer |
+|---|---|
+| `start_program` labels=`build/hello-c.lbl` | stopped at `_main` ($206F) after 5 s, 251 labels |
+| `breakpoint` add `$E459`, `continue` | stopped at SIOV |
+| `read_memory` `$300` | `70 01 e8 40 fe 2d ... 8c 00`: FujiNet ($70), GET ADAPTER CONFIG ($E8), 140 bytes to `_ac` ($2DFE) |
+| `history` | how fujinet-lib filled the command block (`STA $0300 ;DDEVIC`, ...) |
+| `breakpoint` clear, `continue`, `run_frames` 50, `screen_text` | `FujiNet v1.6.1`, the host name, `IP: 127.0.0.1`, `Press a key.` |
+| `type_text` `Hi! a@b.c (x+y)=1; "ok"?`, `joystick` up+left fire, `press_key` start (to a key test program) | exactly these keys, stick and console key |
+| `breakpoint` watch=`write:$2FC`, `press_key` z | stopped in the OS keyboard interrupt: `STX $02FC ;CH` with the key code |
+
+When the agent's connection ends, the breakpoints are removed and a stopped Atari runs on.
+
+### The atari800 patch (`tools/atari800-kit.patch`)
+
+The setup scripts apply it and build atari800 with `--enable-monitorbreakpoints` (the monitor's
+breakpoint table: several breakpoints, memory watchpoints, conditions). The patch adds:
+
+- monitor commands `KITIN` (keys, console keys, joysticks and triggers for a number of frames,
+  queued; taken like `-playback` input) and `SCREENSHOT file` (the last frame as PNG) - atari800
+  has no way to take input or screenshots from outside without a window;
+- the monitor prompt is flushed, so a program reading it through a pipe sees it;
+- `ATARI800_KIT_STOPPED` in the environment: the monitor is entered before the first frame, so
+  breakpoints can be set before the program runs.
+
+Without `KITIN` input queued and without the variable, atari800 behaves as before (`make run`,
+`make shot` unchanged).
 
 ## The same demo on four machines
 

@@ -10,6 +10,8 @@
 #                     joystick from KEYS (tools/keyscript.py), last frame -> build/shot.png, e.g.
 #                     make shot KEYS='wait 300; type HELLO; key RETURN; joy up+fire 20'
 #   make run NETSIO_PORT=9996 WEB_PORT=8002   other ports, e.g. next to another FujiNet-PC + atari800
+#   make mcp [XEX=..]  FujiNet-PC + atari800 for an AI agent (tools/xl_mcp.py, .mcp.json): keys, joystick,
+#                     screen, memory, breakpoints. MCP_HIDDEN=1: no window, MCP_STOPPED=1: stopped at power-on
 #
 # Before starting, tools/check-ports refuses to run when the ports are in use: another atari800 on
 # NETSIO_PORT (our FujiNet-PC would join it), another FujiNet-PC set to NETSIO_PORT (it would join
@@ -32,7 +34,7 @@ export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 CFLAGS    := -t atari -O -I $(FNLIB) -g
 XEX       ?= build/hello-c.xex
 
-.PHONY: all run fujinet stop clean shot
+.PHONY: all run fujinet stop clean shot mcp
 
 all: build/hello-c.xex build/hello-asm.xex build/hello-fb.xex build/demo.xex
 
@@ -94,6 +96,15 @@ shot: $(XEX) | build
 	@$(MAKE) -s stop
 	ffmpeg -loglevel error -sseof -0.2 -i build/shot.avi -update 1 -frames:v 1 -y build/shot.png
 	@echo "screenshot: build/shot.png"
+
+# atari800 with its monitor on pipes, through tools/xl_ctl.py (control socket build/mcp/ctl.sock) for
+# tools/xl_mcp.py. Its start_program restarts atari800 - and FujiNet-PC first (FUJINET_RESTART).
+MCP_HIDDEN  ?=
+MCP_STOPPED ?=
+mcp: $(XEX) fujinet
+	FUJINET_RESTART='$(MAKE) -s stop && $(MAKE) -s fujinet NETSIO_PORT=$(NETSIO_PORT) WEB_PORT=$(WEB_PORT)' \
+	python3 tools/xl_ctl.py $(if $(MCP_HIDDEN),--hidden) $(if $(MCP_STOPPED),--stopped) -- \
+	  $(ATARI800) -config atari800.cfg $(KBDJOY) -xl $(XLREV) -netsio $(NETSIO_PORT) -run $(XEX)
 
 # only this kit's instance (matched by its path), never other projects' FujiNet-PC
 # ([f]ujinet: the regex still matches the process, but not the recipe shell, whose command line holds the pattern)

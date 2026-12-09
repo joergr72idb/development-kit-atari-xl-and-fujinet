@@ -69,8 +69,11 @@ build_fujinet_lib() {
 build_atari800() {
     step atari800 atari800
     clone atari800/atari800 atari800 "$ATARI800_TAG"
+    # the kit's patch: monitor commands KITIN (keys, console keys, joysticks), SCREENSHOT - for make mcp
+    git -C "$SRC/atari800" checkout -q -- . && git -C "$SRC/atari800" apply "$K/tools/atari800-kit.patch"
     ( cd "$SRC/atari800" && ./autogen.sh \
         && ./configure --prefix="$OPT/atari800" --target=default --with-video=sdl2 --with-sound=sdl2 --disable-download \
+           --enable-monitorbreakpoints \
         && make -j"$JOBS" && make install ) >"$LOG/atari800.log" 2>&1
     "$OPT/atari800/bin/atari800" -help | grep -q -- -netsio && echo "atari800 with NetSIO"
 }

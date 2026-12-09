@@ -39,3 +39,24 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   atari.cfg ld65 warns "Segment isn't aligned properly" and ignores it; hence `samples/demo.cfg` (align on DATA/BSS).
   Verified headless: `make shot XEX=build/demo.xex FRAMES=1200`, frames at other times via
   `ffmpeg -ss T -i build/shot.avi -frames:v 1`, the music via the AVI's audio track (RMS per second).
+- **MCP (2026-12-09):** tools/xl_mcp.py (stdio, stdlib only, `.mcp.json` name `atari-xl`) talks to
+  tools/xl_ctl.py (`make mcp`), which runs atari800 with stdin/stdout as pipes; its monitor reads
+  stdin. tools/atari800-kit.patch (applied by both setup scripts after `git checkout -- .`; built
+  with `--enable-monitorbreakpoints`): monitor commands KITIN/KITPENDING/SCREENSHOT, fflush of the
+  monitor prompt (without it the `> ` stayed in stdout's buffer), ATARI800_KIT_STOPPED.
+- stdout is fully buffered on a pipe: start-up lines ("Video Mode") only arrive at the next flush -
+  xl_ctl always starts atari800 with ATARI800_KIT_STOPPED (monitor before frame 1, then CONT): the
+  SIGINT handler is installed only after PLATFORM_Initialise, an early SIGINT would kill atari800.
+- SIGINT = pause: atari.c turns it into AKEY_UI -> monitor at the next frame. A SIGINT within
+  microseconds of a CONT got lost (2026-12-09): xl_ctl waits 50 ms after a resume and sends it
+  twice if needed. Every request while running = SIGINT, commands, CONT (milliseconds).
+- After COLDSTART the `-run` program is gone (BINLOAD loads once; the XL lands in Self Test):
+  start_program restarts atari800 and, by the rule above, FujiNet-PC first (FUJINET_RESTART from
+  the Makefile) - about 5 s.
+- The breakpoint table joins entries with AND unless `OR` is in between: xl_mcp.py keeps its own
+  list and rewrites the table (`B C`, `B cond`, `B OR cond`...). `B` takes no labels (resolved in
+  xl_mcp). Resuming on a breakpoint's address stops there again at once: B OFF, G, B ON first.
+- `LABELS LOAD/ADD` takes ld65's `-Ln` file but keeps the leading `.`; xl_mcp writes build/mcp/labels.lab
+  without the dot and the linker's `__` names, and uses ADD (the OS names stay).
+- fujinet-lib has no debug info: no labels for its functions - break at SIOV $E459, DCB at $0300.
+

@@ -232,3 +232,8 @@ contributors!**
 [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), [CMake](https://github.com/Kitware/CMake),
 [pkgconf](https://github.com/pkgconf/pkgconf), [GNU Autoconf](https://www.gnu.org/software/autoconf/) and
 [Automake](https://www.gnu.org/software/automake/).
+
+## Licence
+
+The kit's own files (scripts, samples, Makefile, tools): MIT, see [LICENSE](LICENSE). Each part it
+builds keeps its own licence. `tools/atari800-kit.patch` changes atari800 and is under atari800's licence (GPL-2.0). fujinet-lib is GPL-3.0: keep that in mind when you give away a program linked with it.

@@ -60,3 +60,11 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   without the dot and the linker's `__` names, and uses ADD (the OS names stay).
 - fujinet-lib has no debug info: no labels for its functions - break at SIOV $E459, DCB at $0300.
 
+
+## Reference library (local, never in git)
+
+- Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
+  library first: `cd ../reference && _tools/find.sh PATTERN atari` (Atari 8-bit books; fujinet for the FujiNet manuals). Name the source with book
+  and PDF page (e.g. "Programmierlexikon für den Atari ST p.90"). The text is OCR: check hex values
+  and tables on the PDF page itself. If the library is missing (another computer) or has nothing,
+  say so instead of guessing.

@@ -3,6 +3,7 @@
 # (built by tools/setup-macos.sh or tools/setup-linux.sh).
 #
 #   make              build the samples into build/
+#   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run          FujiNet-PC + atari800 with build/hello-c.xex (other program: make run XEX=path)
 #   PROGRAM=path      the same as XEX=path, for run, shot and mcp - the name every kit understands
 #   make run JOY=1    the same with joystick 0 on the cursor keys, fire = Space
@@ -42,7 +43,7 @@ XEX       := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run fujinet stop clean shot mcp
+.PHONY: all run fujinet stop clean shot mcp check
 
 all: build/hello-c.xex build/hello-asm.xex build/hello-fb.xex build/demo.xex
 
@@ -119,6 +120,23 @@ mcp: $(XEX) fujinet
 stop:
 	@pkill -f "$(DEV)/tools/[r]un-fujinet" || true
 	@pkill -f "$(FUJINET)/[f]ujinet" || true
+
+# make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
+# (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+check:
+	@ok=1; \
+	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
+	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
+	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	need '$(CL65)' 'cc65' 'tools/setup-linux.sh cc65 (macOS: tools/setup-macos.sh cc65)'; \
+	need '$(firstword $(FNLIBA))' 'fujinet-lib' 'tools/setup-linux.sh fujinet-lib (macOS: tools/setup-macos.sh fujinet-lib)'; \
+	need '$(ATARI800)' 'atari800' 'tools/setup-linux.sh atari800 (macOS: tools/setup-macos.sh atari800)'; \
+	need '$(FASTBASIC)' 'FastBasic' 'tools/setup-linux.sh fastbasic (macOS: tools/setup-macos.sh fastbasic)'; \
+	need '$(FUJINET)/fujinet' 'FujiNet-PC' 'tools/setup-linux.sh fujinet-pc (macOS: tools/setup-macos.sh fujinet-pc)'; \
+	cmd 'python3' 'sudo apt install python3 (macOS: brew install python3)'; \
+	cmd 'ffmpeg' 'sudo apt install ffmpeg (macOS: brew install ffmpeg), for make shot'; \
+	may '$(DEV)/rom/REV02.ROM' 'XL OS rev. 2 (rom/REV02.ROM)' 'not there: atari800 uses its built-in AltirraOS'; \
+	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
 	rm -f build/*.xex build/*.map build/*.lbl build/*.o build/shot.*

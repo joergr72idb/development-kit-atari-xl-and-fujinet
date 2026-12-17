@@ -78,6 +78,10 @@ program is not in the kit folder (`make -C` changes into the kit first).
 as `ok`, `MISSING` (with the command that fixes it) or `optional`. It fails (make exits non-zero) when
 something required is missing, so scripts and tools can test a kit before they use it.
 
+`SHOT_MS=ms` sets how long `make shot` runs, in milliseconds, the same way in every kit (for scripts
+and tools that drive several kits). Here it becomes frames from power-on: 50 per second; the run is that long in total. Each kit keeps its own
+starting point, and `KEYS` keep their own syntax and units.
+
 `make shot` is for checking a program without watching it (scripts, AI assistants): atari800 runs
 without a window for `FRAMES` frames (default 600 = 12 s PAL), presses the keys in `KEYS` at their
 frames, records the screen and saves the last frame as `build/shot.png`. What reached FujiNet-PC is

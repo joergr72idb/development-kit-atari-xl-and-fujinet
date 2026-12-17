@@ -97,10 +97,12 @@ characters at those codes. Plain ASCII as in the other kits: inverse characters 
 graphics characters as `#`.
 
 `KEYS` (`tools/keyscript.py`): commands separated by `;`, one after another from power-on -
-`wait N` (frames), `type TEXT`, `key NAME [N]` (RETURN SPACE ESC TAB BACKSPACE UP DOWN LEFT RIGHT
-HELP BREAK CAPS, a character, `CTRL-x`, `SHIFT-x`, START SELECT OPTION), `joy DIR [N]` / `joy1 DIR [N]`
-(up, down, left, right, upleft, ..., with `+fire`, or `fire`). It becomes an atari800 input playback
-file (`-playback`), so the timing counts emulated frames, not seconds. `ffmpeg` comes from apt or
+`wait N` (frames; `wait Nms`: milliseconds), `type TEXT` (`\n` = RETURN), `key NAME [N]` (RETURN SPACE
+ESC TAB BACKSPACE UP DOWN LEFT RIGHT HELP BREAK CAPS, a character, `CTRL-x`, `SHIFT-x`, START SELECT
+OPTION), `joy DIR [N]` / `joy1 DIR [N]` (up, down, left, right, upleft, ..., with `+fire`, or `fire`);
+`N` in frames or as `Nms`. `wait`, `type`, `key` and `joy` are the key script core: they mean the same
+in every kit (`wait 500ms` is half a second everywhere). It becomes an atari800 input playback
+file (`-playback`), so the timing counts emulated frames (50 a second), not wall-clock seconds. `ffmpeg` comes from apt or
 Homebrew (`sudo apt install ffmpeg` / `brew install ffmpeg`).
 
 Samples in `samples/`:

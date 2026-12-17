@@ -6,9 +6,10 @@ so the file also sets how many frames the run lasts.
     keyscript.py FRAMES 'SCRIPT' > file
 
 SCRIPT: commands separated by ';', run one after another from frame 0 (PAL: 50 frames = 1 s):
-    wait N               nothing pressed for N frames
+    wait N               nothing pressed for N frames (wait Nms: N milliseconds)
     type TEXT            types TEXT as a person would: upper case letters with Shift (so the
-                         Atari's caps lock doesn't matter for them); each key 3 frames down, 3 up
+                         Atari's caps lock doesn't matter for them); each key 3 frames down, 3 up;
+                         \\n is RETURN
     key NAME [N]         one key for N frames (default 3), then 3 up: RETURN SPACE ESC TAB
                          BACKSPACE DELETE UP DOWN LEFT RIGHT HELP BREAK CAPS, a single character,
                          CTRL-x / SHIFT-x, or a console key START SELECT OPTION
@@ -16,6 +17,8 @@ SCRIPT: commands separated by ';', run one after another from frame 0 (PAL: 50 f
                          downleft downright, any of them +fire, or fire alone; then released
     joy1 DIR [N]         the same for joystick 1
 After the script, nothing is pressed until FRAMES. The script must fit into FRAMES.
+The N of key and joy may be given in milliseconds too (key RETURN 200ms). wait, type, key and joy
+are the key script core: they mean the same in every kit (wait 500ms is half a second everywhere).
 """
 import sys
 
@@ -60,6 +63,17 @@ def key_code(name):
     sys.exit(f"keyscript: unknown key {name!r}")
 
 
+def count(arg, default):
+    """N frames, or Nms milliseconds (50 frames a second)"""
+    if not arg:
+        return default
+    if arg.endswith("ms") and arg[:-2].isdigit():
+        return max(1, round(int(arg[:-2]) * 50 / 1000))
+    if arg.isdigit():
+        return int(arg)
+    sys.exit(f"keyscript: {arg!r} is no number of frames or milliseconds (e.g. 50 or 1000ms)")
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -75,14 +89,14 @@ def main():
         if not word:
             continue
         if word == "wait":
-            hold(int(arg))
+            hold(count(arg.strip(), None))
         elif word == "type":
-            for c in arg:
-                hold(3, char_code(c))
+            for c in arg.replace("\\n", "\n"):
+                hold(3, NAMES["RETURN"] if c == "\n" else char_code(c))
                 hold(3)
         elif word == "key":
             parts = arg.split()
-            n = int(parts[1]) if len(parts) > 1 else 3
+            n = count(parts[1] if len(parts) > 1 else "", 3)
             if parts[0].upper() in CONSOL:
                 hold(n, consol=0x07 & ~CONSOL[parts[0].upper()])
             else:
@@ -90,7 +104,7 @@ def main():
             hold(3)
         elif word in ("joy", "joy1"):
             parts = arg.split()
-            n = int(parts[1]) if len(parts) > 1 else 10
+            n = count(parts[1] if len(parts) > 1 else "", 10)
             d = parts[0].lower()
             fire = d == "fire" or d.endswith("+fire")
             d = "" if d == "fire" else d.removesuffix("+fire")

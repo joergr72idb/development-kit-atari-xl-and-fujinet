@@ -1,0 +1,54 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-atari-xl-and-fujinet",
+  "machine": "atari-xl",
+  "name": "Atari 400/800/XL/XE",
+  "cpu": "6502",
+  "screen": { "columns": 40, "rows": 24 },
+  "languages": [
+    { "id": "c",     "tool": "cc65 (cl65 -t atari)" },
+    { "id": "asm",   "tool": "ca65 (cl65 -t atari -C atari-asm.cfg)" },
+    { "id": "basic", "tool": "FastBasic" }
+  ],
+  "network": {
+    "hardware": "fujinet",
+    "emulated_by": "FujiNet-PC over NetSIO",
+    "library": { "include": "opt/fujinet-lib", "lib": "opt/fujinet-lib/fujinet-atari-*.lib" }
+  },
+  "emulator": "atari800 (built from source, kit patch)",
+  "roms": [
+    { "file": "rom/REV02.ROM", "required": false, "fallback": "built-in AltirraOS" }
+  ],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": "tools/setup-macos.sh",
+    "parts": ["cc65", "fujinet-lib", "atari800", "fastbasic", "fujinet-pc"]
+  },
+  "program": {
+    "formats": ["xex"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "XEX" }
+  },
+  "commands": {
+    "check": "make check",
+    "build": "make",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
+    "stop":  "make stop"
+  },
+  "shot": {
+    "outputs": ["build/shot.png", "build/shot.txt", "build/shot.avi"],
+    "shot_ms": { "variable": "SHOT_MS", "becomes": "FRAMES = ms x 50 / 1000" },
+    "fps": 50,
+    "frames_mean": "whole run: atari800 quits at the end of the key script",
+    "keys": ["wait N", "type TEXT", "key NAME [N]", "joy DIR [N]", "joy1 DIR [N]"],
+    "key_core": {"wait": "wait Nms", "bare_wait": "frames", "joy": "joystick 0 (joy1 = joystick 1)"},
+    "needs": ["ffmpeg"],
+    "after": null
+  },
+  "mcp": { "name": "atari-xl", "transport": "stdio", "command": "python3 tools/xl_mcp.py", "started_by": "make mcp" },
+  "ports": {
+    "WEB_PORT":    { "default": 8000, "proto": "tcp", "what": "FujiNet-PC web UI (127.0.0.1)" },
+    "NETSIO_PORT": { "default": 9997, "proto": "udp", "what": "NetSIO, atari800 <-> FujiNet-PC" }
+  }
+}

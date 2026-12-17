@@ -64,7 +64,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - `LABELS LOAD/ADD` takes ld65's `-Ln` file but keeps the leading `.`; xl_mcp writes build/mcp/labels.lab
   without the dot and the linker's `__` names, and uses ADD (the OS names stay).
 - fujinet-lib has no debug info: no labels for its functions - break at SIOV $E459, DCB at $0300.
-
+- `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
+  keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 
 ## Reference library (local, never in git)
 

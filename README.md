@@ -68,7 +68,11 @@ make stop                      # stops this kit's FujiNet-PC
 make shot                      # headless run, no window: last frame -> build/shot.png (needs ffmpeg)
 make shot XEX=my.xex FRAMES=900 KEYS='wait 300; type Hello; key RETURN; joy up+fire 20'
 make mcp                       # FujiNet-PC + atari800 for an AI agent (see "Debugging with an AI agent")
+make shot PROGRAM=/path/to/my.xex   # PROGRAM= = XEX=, the name all kits share
 ```
+
+`PROGRAM=file` names the program for `run`, `shot` and `mcp` the same way in every kit (the Atari, C64 and CPC kits so far), for scripts and tools that drive several kits; here it is the same as `XEX=` (if both are given, `XEX=` wins). Use an absolute path when the
+program is not in the kit folder (`make -C` changes into the kit first).
 
 `make shot` is for checking a program without watching it (scripts, AI assistants): atari800 runs
 without a window for `FRAMES` frames (default 600 = 12 s PAL), presses the keys in `KEYS` at their

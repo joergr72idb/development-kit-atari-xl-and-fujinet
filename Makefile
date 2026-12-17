@@ -10,7 +10,8 @@
 #   make run JOY=1    the same with joystick 0 on the cursor keys, fire = Space
 #   make stop         stop this kit's FujiNet-PC
 #   make shot         headless run (no window) of XEX for FRAMES frames (default 600 = 12 s PAL), keys and
-#                     joystick from KEYS (tools/keyscript.py), last frame -> build/shot.png, e.g.
+#                     joystick from KEYS (tools/keyscript.py), last frame -> build/shot.png, text
+#                     screen -> build/shot.txt (tools/xltext.py), e.g.
 #                     make shot KEYS='wait 300; type HELLO; key RETURN; joy up+fire 20'
 #   make run NETSIO_PORT=9996 WEB_PORT=8002   other ports, e.g. next to another FujiNet-PC + atari800
 #   make mcp [XEX=..]  FujiNet-PC + atari800 for an AI agent (tools/xl_mcp.py, .mcp.json): keys, joystick,
@@ -110,13 +111,15 @@ shot: $(XEX) | build
 	python3 -I tools/keyscript.py $(FRAMES) '$(KEYS)' > build/shot.playback
 	@$(MAKE) -s stop
 	@$(MAKE) -s fujinet
-	rm -f build/shot.avi build/shot.png
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(ATARI800) -config atari800.cfg -no-kbdjoy0 -no-kbdjoy1 -xl $(XLREV) \
+	rm -f build/shot.avi build/shot.png build/shot.txt build/shot.mem
+	ATARI800_KIT_MEMDUMP=build/shot.mem SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(ATARI800) -config atari800.cfg -no-kbdjoy0 -no-kbdjoy1 -xl $(XLREV) \
 	  -netsio $(NETSIO_PORT) -playback build/shot.playback -record-video -vname build/shot.avi \
 	  -run $(XEX) > build/logs/shot.log 2>&1 < /dev/null || true
 	@$(MAKE) -s stop
 	ffmpeg -loglevel error -sseof -0.2 -i build/shot.avi -update 1 -frames:v 1 -y build/shot.png
-	@echo "screenshot: build/shot.png"
+	@if [ -f build/shot.mem ]; then python3 -I tools/xltext.py build/shot.mem build/shot.txt && rm -f build/shot.mem; \
+	  else echo "no build/shot.txt: this atari800 has no memory dump (tools/setup-linux.sh atari800 again)"; fi
+	@echo "screenshot: build/shot.png, text screen: build/shot.txt"
 
 # atari800 with its monitor on pipes, through tools/xl_ctl.py (control socket build/mcp/ctl.sock) for
 # tools/xl_mcp.py. Its start_program restarts atari800 - and FujiNet-PC first (FUJINET_RESTART).

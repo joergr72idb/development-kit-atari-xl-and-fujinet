@@ -48,7 +48,8 @@ build_fujinet_lib() {
 build_atari800() {
     step atari800 atari800
     clone atari800/atari800 atari800 "$ATARI800_TAG"
-    # the kit's patch: monitor commands KITIN (keys, console keys, joysticks), SCREENSHOT - for make mcp
+    # the kit's patch: monitor commands KITIN (keys, console keys, joysticks), SCREENSHOT - for make mcp;
+    # ATARI800_KIT_MEMDUMP (memory at the end of a playback) - for make shot's build/shot.txt
     git -C "$SRC/atari800" checkout -q -- . && git -C "$SRC/atari800" apply "$K/tools/atari800-kit.patch"
     ( cd "$SRC/atari800" && ./autogen.sh \
         && ./configure --prefix="$OPT/atari800" --target=default --with-video=sdl2 --with-sound=sdl2 --disable-download \

@@ -14,7 +14,7 @@ index 63910a89..a36c276f 100644
  
  #ifdef __PLUS
 diff --git a/src/input.c b/src/input.c
-index c0694f4b..97276f30 100644
+index c0694f4b..11e8426c 100644
 --- a/src/input.c
 +++ b/src/input.c
 @@ -426,9 +426,46 @@ static UBYTE mouse_step(void)
@@ -115,6 +115,31 @@ index c0694f4b..97276f30 100644
  #ifdef EVENT_RECORDING
  	update_adler32_of_screen();
  #endif
+@@ -908,6 +961,24 @@ static void update_adler32_of_screen(void)
+ 		playingback = FALSE;
+ 		gzclose(playbackfp);
+ 		if (playingback_exit_after) { /* exit emulation when not set otherwise */
++			/* kit: ATARI800_KIT_MEMDUMP=file - the memory as the CPU sees it (64 KB, no side
++			   effects on I/O) and then ANTIC's DLIST (lo, hi), CHBASE, CHACTL, DMACTL, for
++			   tools/xltext.py (build/shot.txt of make shot) */
++			const char *dump = getenv("ATARI800_KIT_MEMDUMP");
++			if (dump != NULL) {
++				FILE *f = fopen(dump, "wb");
++				if (f != NULL) {
++					int a;
++					for (a = 0; a < 0x10000; a++)
++						fputc(MEMORY_SafeGetByte(a), f);
++					fputc(ANTIC_dlist & 0xff, f);
++					fputc(ANTIC_dlist >> 8, f);
++					fputc(ANTIC_CHBASE, f);
++					fputc(ANTIC_CHACTL, f);
++					fputc(ANTIC_DMACTL, f);
++					fclose(f);
++				}
++			}
+ 			Atari800_ErrExit();
+ 			exit(adler32_errors > 0 ? 1 : 0); /* return code indicates errors*/
+ 		}
 diff --git a/src/input.h b/src/input.h
 index d106c759..a2095f4f 100644
 --- a/src/input.h

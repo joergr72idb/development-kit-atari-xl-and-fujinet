@@ -43,7 +43,12 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   tools/xl_ctl.py (`make mcp`), which runs atari800 with stdin/stdout as pipes; its monitor reads
   stdin. tools/atari800-kit.patch (applied by both setup scripts after `git checkout -- .`; built
   with `--enable-monitorbreakpoints`): monitor commands KITIN/KITPENDING/SCREENSHOT, fflush of the
-  monitor prompt (without it the `> ` stayed in stdout's buffer), ATARI800_KIT_STOPPED.
+  monitor prompt (without it the `> ` stayed in stdout's buffer), ATARI800_KIT_STOPPED, and (2026-12-17)
+  ATARI800_KIT_MEMDUMP=file: at the end of a -playback run input.c writes 64 KB (MEMORY_SafeGetByte, no I/O side
+  effects) + ANTIC DLIST lo/hi, CHBASE, CHACTL, DMACTL. `make shot` turns it into build/shot.txt with
+  tools/xltext.py (follows the display list like ANTIC: DL counter wraps at 1 KB, scan counter at 4 KB -
+  Profibuch p.100, De Re Atari p.18; falls back to SDLSTL $230 / SDMCTL $22F). Tested: hello-c, demo (own DL,
+  GR.1/2 lines, fine-scrolled line). After changing the patch: rebuild atari800 (setup atari800).
 - stdout is fully buffered on a pipe: start-up lines ("Video Mode") only arrive at the next flush -
   xl_ctl always starts atari800 with ATARI800_KIT_STOPPED (monitor before frame 1, then CONT): the
   SIGINT handler is installed only after PLATFORM_Initialise, an early SIGINT would kill atari800.

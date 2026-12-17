@@ -65,7 +65,7 @@ make run                       # FujiNet-PC + atari800 with the C sample
 make run XEX=build/hello-fb.xex
 make run JOY=1                 # with joystick 0 on the cursor keys, fire = Space
 make stop                      # stops this kit's FujiNet-PC
-make shot                      # headless run, no window: last frame -> build/shot.png (needs ffmpeg)
+make shot                      # headless run, no window: build/shot.png + build/shot.txt (needs ffmpeg)
 make shot XEX=my.xex FRAMES=900 KEYS='wait 300; type Hello; key RETURN; joy up+fire 20'
 make mcp                       # FujiNet-PC + atari800 for an AI agent (see "Debugging with an AI agent")
 make shot PROGRAM=/path/to/my.xex   # PROGRAM= = XEX=, the name all kits share
@@ -84,9 +84,17 @@ starting point, and `KEYS` keep their own syntax and units.
 
 `make shot` is for checking a program without watching it (scripts, AI assistants): atari800 runs
 without a window for `FRAMES` frames (default 600 = 12 s PAL), presses the keys in `KEYS` at their
-frames, records the screen and saves the last frame as `build/shot.png`. What reached FujiNet-PC is
+frames, records the screen and saves the last frame as `build/shot.png` and the text screen as plain text
+as `build/shot.txt`. What reached FujiNet-PC is
 in `build/logs/fujinet.log` (`grep -a 'Fuji cmd'`). It restarts this kit's FujiNet-PC first (a new
 atari800 never links to one that is already running) and stops it at the end.
+
+`build/shot.txt` comes from the memory at the end of the run (the kit's atari800 writes it, then
+`tools/xltext.py` follows the display list): one line per text line (GRAPHICS 0, 1, 2 and the
+4-colour text modes), in screen order, also with the program's own display list; bitmap lines are
+left out. Characters are read by their code, so a program with its own font gives the standard
+characters at those codes. Plain ASCII as in the other kits: inverse characters as normal ones,
+graphics characters as `#`.
 
 `KEYS` (`tools/keyscript.py`): commands separated by `;`, one after another from power-on -
 `wait N` (frames), `type TEXT`, `key NAME [N]` (RETURN SPACE ESC TAB BACKSPACE UP DOWN LEFT RIGHT

@@ -4,6 +4,7 @@
 #
 #   make              build the samples into build/
 #   make run          FujiNet-PC + atari800 with build/hello-c.xex (other program: make run XEX=path)
+#   PROGRAM=path      the same as XEX=path, for run, shot and mcp - the name every kit understands
 #   make run JOY=1    the same with joystick 0 on the cursor keys, fire = Space
 #   make stop         stop this kit's FujiNet-PC
 #   make shot         headless run (no window) of XEX for FRAMES frames (default 600 = 12 s PAL), keys and
@@ -33,6 +34,13 @@ export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 # -t atari, not atarixl: fujinet-lib calls the OS SIO vector, which atarixl switches out
 CFLAGS    := -t atari -O -I $(FNLIB) -g
 XEX       ?= build/hello-c.xex
+# PROGRAM=file: the program for run/shot/mcp under the name all kits share (XEX= still works and wins)
+PROGRAM   ?=
+ifneq ($(PROGRAM),)
+ifeq ($(origin XEX),file)
+XEX       := $(PROGRAM)
+endif
+endif
 
 .PHONY: all run fujinet stop clean shot mcp
 

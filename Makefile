@@ -52,7 +52,7 @@ XEX       := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run fujinet stop ports clean shot mcp check disk new
+.PHONY: all run fujinet stop ports clean shot mcp check disk new versions
 
 all: build/hello-c.xex build/hello-asm.xex build/hello-fb.xex build/demo.xex
 
@@ -149,6 +149,11 @@ stop:
 
 # make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
 # (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+# make versions: what this kit has built on this computer, one "name: version" line per part
+# (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
+versions:
+	@tools/versions.sh 'fujinet-lib=head -5 opt/fujinet-lib/Changelog.md'
+
 check:
 	@ok=1; \
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \

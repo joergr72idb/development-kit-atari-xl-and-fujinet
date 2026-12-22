@@ -70,6 +70,7 @@ make run                       # FujiNet-PC + atari800 with the C sample
 make run XEX=build/hello-fb.xex
 make run JOY=1                 # with joystick 0 on the cursor keys, fire = Space
 make stop                      # stops this kit's FujiNet-PC
+make ports                     # can make shot start? names the program that holds its ports
 make shot                      # headless run, no window: build/shot.png + build/shot.txt (needs ffmpeg)
 make shot XEX=my.xex FRAMES=900 KEYS='wait 300; type Hello; key RETURN; joy up+fire 20'
 make mcp                       # FujiNet-PC + atari800 for an AI agent (see "Debugging with an AI agent")

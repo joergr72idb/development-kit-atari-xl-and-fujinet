@@ -9,6 +9,8 @@
 #   PROGRAM=path      the same as XEX=path, for run, shot and mcp - the name every kit understands
 #   make run JOY=1    the same with joystick 0 on the cursor keys, fire = Space
 #   make stop         stop this kit's FujiNet-PC
+#   make ports        can make shot start? fails when another program holds its ports (FujiNet-PC's
+#                     web port, NetSIO: another atari800, also make mcp's or make run's)
 #   make new DIR=../my-game   a new C project from template/: my-game/core/ (the program, shared by the
 #                     kits) + my-game/platforms/atari-xl/ (this machine's layer + Makefile); NAME=name for the
 #                     program (default: the folder's name). Another kit's make new adds its machine.
@@ -50,7 +52,7 @@ XEX       := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run fujinet stop clean shot mcp check disk new
+.PHONY: all run fujinet stop ports clean shot mcp check disk new
 
 all: build/hello-c.xex build/hello-asm.xex build/hello-fb.xex build/demo.xex
 
@@ -137,6 +139,10 @@ mcp: $(XEX) fujinet
 
 # only this kit's instance (matched by its path), never other projects' FujiNet-PC
 # ([f]ujinet: the regex still matches the process, but not the recipe shell, whose command line holds the pattern)
+# make ports: what make shot checks before it starts (tools/check-ports)
+ports:
+	@tools/check-ports $(WEB_PORT) $(NETSIO_PORT) $(FUJINET)
+
 stop:
 	@pkill -f "$(DEV)/tools/[r]un-fujinet" || true
 	@pkill -f "$(FUJINET)/[f]ujinet" || true

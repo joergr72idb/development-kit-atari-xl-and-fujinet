@@ -28,6 +28,13 @@
     "formats": ["xex"],
     "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "XEX" }
   },
+  "memory": {
+    "read": "cc65-map",
+    "areas": [
+      { "name": "RAM", "start": "0x2000", "end": "0xBC20",
+        "note": "cc65's start address $2000 up to the GR.0 display list at $BC20 with BASIC off (Das ATARI Profibuch p.110); the end includes cc65's C stack (__STACKSIZE__). With BASIC on, everything above $A000 is gone" }
+    ]
+  },
   "commands": {
     "check": "make check",
     "build": "make",

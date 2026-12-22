@@ -16,6 +16,16 @@
     "library": { "include": "opt/fujinet-lib", "lib": "opt/fujinet-lib/fujinet-atari-*.lib" }
   },
   "emulator": "atari800 (built from source, kit patch)",
+  "vendor": "Atari",
+  "credits": [
+    {"name": "cc65", "by": "the cc65 team", "role": "the C compiler and ca65 assembler", "url": "https://github.com/cc65/cc65"},
+    {"name": "fujinet-lib", "by": "the FujiNet developers", "role": "the C library for the FujiNet", "url": "https://github.com/FujiNetWIFI/fujinet-lib"},
+    {"name": "FastBasic", "by": "Daniel Serpell", "role": "the BASIC, cross-compiler and Atari IDE", "url": "https://github.com/dmsc/fastbasic"},
+    {"name": "atari800", "by": "the atari800 team", "role": "the emulator, with NetSIO for FujiNet-PC", "url": "https://github.com/atari800/atari800"},
+    {"name": "AltirraOS", "by": "Avery Lee", "role": "the free OS when no original ROMs are present", "url": "https://www.virtualdub.org/altirra.html"},
+    {"name": "AtariSIO", "by": "Matthias Reichl", "role": "dir2atr and MyPicoDos for the boot disks", "url": "https://github.com/HiassofT/AtariSIO"},
+    {"name": "FujiNet firmware", "by": "the FujiNet developers", "role": "built as FujiNet-PC", "url": "https://github.com/FujiNetWIFI/fujinet-firmware"}
+  ],
   "roms": [
     { "file": "rom/REV02.ROM", "required": false, "fallback": "built-in AltirraOS" }
   ],

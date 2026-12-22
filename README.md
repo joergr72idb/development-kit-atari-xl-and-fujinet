@@ -15,7 +15,7 @@ carries a `Co-Authored-By: Claude` line. The tools it builds are other people's 
 
 | Tool | Version | What it is |
 |---|---|---|
-| [cc65](https://github.com/cc65/cc65) | V2.19 (git) | C compiler (`cl65`) and the **ca65** assembler |
+| [cc65](https://github.com/cc65/cc65) | V2.19 (git `eebf54af5`) | C compiler (`cl65`) and the **ca65** assembler |
 | [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib) | 5.1.0 | C library for the FujiNet (network, SD card, clock, …) |
 | [FastBasic](https://github.com/dmsc/fastbasic) | 4.8.1 | Modern structured BASIC, cross-compiled to `.xex` |
 | [atari800](https://github.com/atari800/atari800) | master 98cc2dc (after 7.2.1) | Emulator with NetSIO (needed to talk to FujiNet-PC); the master commit adds `-record-video`, used by `make shot`. With the kit's patch for `make mcp` (see below) |

@@ -42,8 +42,12 @@
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  "make stop",
-    "disk":  "make disk PROGRAM={file} IMAGE={image}"
+    "disk":  "make disk PROGRAM={file} IMAGE={image}",
+    "new":   "make new DIR={dir} NAME={name}"
   },
+  "template": { "core": "template/core", "machine": "template/platforms/atari-xl", "creates": "platforms/atari-xl",
+               "program": "make -s program",
+               "note": "make new writes DIR/core/ (only missing files: the program, shared by all kits) and DIR/platforms/atari-xl/ (machine layer + Makefile: make, run, shot, disk, program); in DIR/platforms/atari-xl, make -s program prints the program's path" },
   "disk": { "format": "atr", "extension": ".atr", "boots": true,
            "note": "single density, MyPicoDos 4.06 in autorun mode (AtariSIO dir2atr, setup part dir2atr) loads the program by itself" },
   "shot": {

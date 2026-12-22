@@ -1,0 +1,4 @@
+build/
+*.xex
+*.atr
+*.o

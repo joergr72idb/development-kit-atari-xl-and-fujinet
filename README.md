@@ -240,6 +240,29 @@ export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 The folder layout under `opt/` matches the `atari-dev` folder the [Berlin Blues BBS](https://github.com/joergr72idb/atari-fujinet-berlin-blues-bbs) expects
 (`make DEV=../development-kit-atari-xl-and-fujinet`).
 
+## A new project: `make new`
+
+```sh
+make new DIR=../my-game              # NAME=mygame for the program (default: the folder's name)
+cd ../my-game/platforms/atari-xl && make run
+```
+
+writes a small C project that builds, runs and shoots at once:
+
+- `my-game/core/` - the program (`main.c`: says hello, counts keys until RETURN) and
+  `retro_platform.h`, the calls it may use: `rp_init`, `rp_clear`, `rp_print`, `rp_key`,
+  `rp_wait_key`, `rp_exit`. The rules for portable C on all the kits' compilers are in that file.
+- `my-game/platforms/atari-xl/` - this machine's layer (`platform.c`, `platform.h`) and a `Makefile` with
+  `make`, `make run`, `make shot`, `make disk`, `make clean` and `make program` (prints the program's path).
+
+`core/` is the same in every kit with `make new`. Run `make new DIR=../my-game` in another kit (e.g.
+`development-kit-c64-and-fujinet`) and `platforms/c64/` joins the project around the same core; files
+already in `core/` are kept. The project's Makefiles find the kit in `my-game/devkits/` or next to
+the project folder; from anywhere else: `make DEV=/path/to/this/kit`.
+
+The layer scrolls by hand (cc65's console goes back to the top line instead) and `rp_exit` waits
+for a key: without a DOS there is nothing to go back to. The cursor keys are CTRL + the arrows.
+
 ## Disk images: `make disk`
 
 ```sh

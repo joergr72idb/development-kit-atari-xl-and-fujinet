@@ -9,6 +9,9 @@
 #   PROGRAM=path      the same as XEX=path, for run, shot and mcp - the name every kit understands
 #   make run JOY=1    the same with joystick 0 on the cursor keys, fire = Space
 #   make stop         stop this kit's FujiNet-PC
+#   make new DIR=../my-game   a new C project from template/: my-game/core/ (the program, shared by the
+#                     kits) + my-game/platforms/atari-xl/ (this machine's layer + Makefile); NAME=name for the
+#                     program (default: the folder's name). Another kit's make new adds its machine.
 #   make disk         XEX as a bootable disk image: IMAGE=path (default: beside the program, .atr); MyPicoDos
 #                     loads the program by itself (AtariSIO's dir2atr); an .atr as PROGRAM is copied
 #   make shot         headless run (no window) of XEX for FRAMES frames (default 600 = 12 s PAL), keys and
@@ -47,7 +50,7 @@ XEX       := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run fujinet stop clean shot mcp check disk
+.PHONY: all run fujinet stop clean shot mcp check disk new
 
 all: build/hello-c.xex build/hello-asm.xex build/hello-fb.xex build/demo.xex
 
@@ -158,6 +161,25 @@ check:
 
 clean:
 	rm -f build/*.xex build/*.map build/*.lbl build/*.o build/shot.*
+
+# make new: core/ only where a file is missing (a second kit keeps the project's own program);
+# DIR and NAME only from the command line (WSL sets NAME in the environment: the computer's
+# name; the QL kit has a DIR of its own)
+NEW_MACHINE := atari-xl
+NEW_NAME     = $(shell printf %s '$(if $(filter command line,$(origin NAME)),$(NAME),$(notdir $(abspath $(DIR))))' | tr A-Z a-z | tr -cd a-z0-9)
+new:
+	@[ '$(origin DIR)' = 'command line' ] || { echo 'usage: make new DIR=../my-game [NAME=mygame]'; exit 2; }
+	@[ ! -e '$(DIR)/platforms/$(NEW_MACHINE)' ] || { echo '$(DIR)/platforms/$(NEW_MACHINE) exists already'; exit 1; }
+	@n='$(NEW_NAME)'; n=$${n:-hello}; t='$(DIR)/platforms/$(NEW_MACHINE)'; \
+	mkdir -p '$(DIR)/core' "$$t" || exit 1; \
+	for f in template/core/*; do \
+	    if [ -e '$(DIR)/core/'$${f##*/} ]; then echo "$(DIR)/core/$${f##*/} is there already: kept"; \
+	    else cp "$$f" '$(DIR)/core/' || exit 1; fi; done; \
+	for f in template/platforms/$(NEW_MACHINE)/* template/platforms/$(NEW_MACHINE)/.gitignore; do \
+	    sed "s/@NAME@/$$n/g" "$$f" > "$$t/$${f##*/}" || exit 1; done; \
+	echo "$$t: $$n for the $(NEW_MACHINE) - next: cd $$t && make run"; \
+	case '$(abspath $(DIR))' in '$(abspath ..)'/*) ;; *) \
+	    echo "(the project is not next to this kit: build there with make DEV=$(CURDIR))";; esac
 
 # make disk: the program alone on a bootable single-density disk (90 KB, every drive reads it):
 # MyPicoDos 4.06 in autorun mode loads the one file on the disk by itself - no DOS, no menu.

@@ -240,6 +240,15 @@ export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 The folder layout under `opt/` matches the `atari-dev` folder the [Berlin Blues BBS](https://github.com/joergr72idb/atari-fujinet-berlin-blues-bbs) expects
 (`make DEV=../development-kit-atari-xl-and-fujinet`).
 
+## Disk images: `make disk`
+
+```sh
+make disk PROGRAM=/path/to/game.xex                # -> /path/to/game.atr     # IMAGE=path: somewhere else
+```
+
+A bootable single-density `.atr` (90 KB, every drive reads it): MyPicoDos 4.06 in autorun mode loads the one program on it by itself, no DOS, no menu. `dir2atr` from [AtariSIO](https://github.com/HiassofT/AtariSIO) writes it (`tools/setup-linux.sh dir2atr`, part of a full setup). An `.atr` as `PROGRAM` is copied. Tested: atari800 boots `build/hello-c.atr` with its own drive and runs the program.
+The Retro Workbench runs it after every good build when the project file says `"disk": true`.
+
 ## The kit for tools: `retrokit.json`
 
 `retrokit.json` describes this kit for scripts and tools that drive several kits the same way
@@ -276,6 +285,7 @@ contributors!**
 - [FastBasic](https://github.com/dmsc/fastbasic) by Daniel Serpell - the modern BASIC, cross-compiler and Atari IDE
 - [atari800](https://github.com/atari800/atari800) - the emulator, with NetSIO for FujiNet-PC; it brings
   [AltirraOS](https://www.virtualdub.org/altirra.html) by Avery Lee, the free OS used when no original ROMs are present
+- [AtariSIO](https://github.com/HiassofT/AtariSIO) by Matthias Reichl - its `dir2atr` and MyPicoDos make the bootable disk images of `make disk` (GPL-2)
 - [FujiNet firmware](https://github.com/FujiNetWIFI/fujinet-firmware) - built here as FujiNet-PC, the FujiNet as a Mac/Linux program
 - the [FujiNet project](https://fujinet.online) as a whole - the hardware this kit is about
 

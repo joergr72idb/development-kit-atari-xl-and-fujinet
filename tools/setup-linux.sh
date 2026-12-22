@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the whole toolchain into opt/ (sources in src/). Linux (Debian/Ubuntu with apt, Ubuntu 26.04 x86_64 tested; macOS: setup-macos.sh).
 #   tools/setup-linux.sh            build everything that is missing
-#   tools/setup-linux.sh cc65 ...   (re)build only the named parts: cc65 fujinet-lib atari800 fastbasic fujinet-pc
+#   tools/setup-linux.sh cc65 ...   (re)build only the named parts: cc65 fujinet-lib atari800 fastbasic fujinet-pc dir2atr
 set -e
 
 K="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,6 +13,7 @@ CC65_REF=master                # cc65 has no recent releases; V2.19 from git
 FNLIB_TAG=v5.1.0
 ATARI800_TAG=98cc2dc            # master after 7.2.1 (NetSIO; -record-video for make shot); distribution packages lack NetSIO
 FASTBASIC_TAG=v4.8.1
+ATARISIO_TAG=221009            # AtariSIO tools only (dir2atr + MyPicoDos for make disk), GPL-2
 FUJINET_TAG=v1.6.1
 
 mkdir -p "$SRC" "$OPT" "$LOG"
@@ -89,6 +90,14 @@ build_fastbasic() {
     "$OPT/fastbasic/fastbasic" -v
 }
 
+build_dir2atr() {   # make disk: bootable .atr images (MyPicoDos loads the program by itself), no kernel driver
+    step dir2atr dir2atr
+    clone HiassofT/AtariSIO atarisio "$ATARISIO_TAG"
+    ( cd "$SRC/atarisio/tools" && make -f Makefile.posix dir2atr ) >"$LOG/dir2atr.log" 2>&1
+    mkdir -p "$OPT/atarisio" && cp "$SRC/atarisio/tools/dir2atr" "$OPT/atarisio/"
+    "$OPT/atarisio/dir2atr" 2>&1 | head -1
+}
+
 build_fujinet_pc() {
     step fujinet-pc fujinet-pc
     clone FujiNetWIFI/fujinet-firmware fujinet-firmware "$FUJINET_TAG"
@@ -111,12 +120,13 @@ if [ $# -eq 0 ]; then
     ls "$OPT"/fujinet-lib/fujinet-atari-*.lib >/dev/null 2>&1 || build_fujinet_lib
     [ -x "$OPT/atari800/bin/atari800" ]       || build_atari800
     [ -x "$OPT/fastbasic/fastbasic" ]         || build_fastbasic
+    [ -x "$OPT/atarisio/dir2atr" ]            || build_dir2atr
     [ -x "$OPT/fujinet-pc/fujinet" ]          || build_fujinet_pc
 else
     for part in "$@"; do
         case "$part" in
             cc65) build_cc65 ;; fujinet-lib) build_fujinet_lib ;; atari800) build_atari800 ;;
-            fastbasic) build_fastbasic ;; fujinet-pc) build_fujinet_pc ;;
+            fastbasic) build_fastbasic ;; fujinet-pc) build_fujinet_pc ;; dir2atr) build_dir2atr ;;
             *) echo "unknown part: $part"; exit 1 ;;
         esac
     done

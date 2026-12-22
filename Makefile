@@ -9,6 +9,8 @@
 #   PROGRAM=path      the same as XEX=path, for run, shot and mcp - the name every kit understands
 #   make run JOY=1    the same with joystick 0 on the cursor keys, fire = Space
 #   make stop         stop this kit's FujiNet-PC
+#   make disk         XEX as a bootable disk image: IMAGE=path (default: beside the program, .atr); MyPicoDos
+#                     loads the program by itself (AtariSIO's dir2atr); an .atr as PROGRAM is copied
 #   make shot         headless run (no window) of XEX for FRAMES frames (default 600 = 12 s PAL), keys and
 #                     joystick from KEYS (tools/keyscript.py), last frame -> build/shot.png, text
 #                     screen -> build/shot.txt (tools/xltext.py), e.g.
@@ -45,7 +47,7 @@ XEX       := $(PROGRAM)
 endif
 endif
 
-.PHONY: all run fujinet stop clean shot mcp check
+.PHONY: all run fujinet stop clean shot mcp check disk
 
 all: build/hello-c.xex build/hello-asm.xex build/hello-fb.xex build/demo.xex
 
@@ -143,6 +145,7 @@ check:
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
 	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
 	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	may '$(DIR2ATR)' 'dir2atr (make disk)' 'not there: tools/setup-linux.sh dir2atr (macOS: tools/setup-macos.sh dir2atr)'; \
 	need '$(CL65)' 'cc65' 'tools/setup-linux.sh cc65 (macOS: tools/setup-macos.sh cc65)'; \
 	need '$(firstword $(FNLIBA))' 'fujinet-lib' 'tools/setup-linux.sh fujinet-lib (macOS: tools/setup-macos.sh fujinet-lib)'; \
 	need '$(ATARI800)' 'atari800' 'tools/setup-linux.sh atari800 (macOS: tools/setup-macos.sh atari800)'; \
@@ -155,3 +158,19 @@ check:
 
 clean:
 	rm -f build/*.xex build/*.map build/*.lbl build/*.o build/shot.*
+
+# make disk: the program alone on a bootable single-density disk (90 KB, every drive reads it):
+# MyPicoDos 4.06 in autorun mode loads the one file on the disk by itself - no DOS, no menu.
+# dir2atr comes from AtariSIO (GPL-2, tools/setup-linux.sh dir2atr). Name on the disk: 8.3, capitals.
+DIR2ATR   := $(DEV)/opt/atarisio/dir2atr
+IMAGE     ?= $(basename $(XEX)).atr
+ATRNAME   := $(shell n='$(basename $(notdir $(XEX)))'; printf '%.8s' "$$n" | tr a-z A-Z | tr -cd 'A-Z0-9_')
+disk:
+	@[ -f '$(XEX)' ] || { echo "make disk: $(XEX) does not exist (PROGRAM=file)"; exit 2; }
+	@mkdir -p '$(dir $(IMAGE))'
+	@if [ '$(suffix $(XEX))' = .atr ]; then [ '$(abspath $(XEX))' = '$(abspath $(IMAGE))' ] || cp '$(XEX)' '$(IMAGE)'; else \
+	  [ -x '$(DIR2ATR)' ] || { echo "make disk needs dir2atr: tools/setup-linux.sh dir2atr (macOS: setup-macos.sh)"; exit 2; }; \
+	  rm -rf build/disk '$(IMAGE)' && mkdir -p build/disk && cp '$(XEX)' 'build/disk/$(ATRNAME).XEX' && \
+	  '$(DIR2ATR)' -S -a -b MyPicoDos406 '$(IMAGE)' build/disk >/dev/null 2>build/logs/disk.log && rm -rf build/disk \
+	  || { cat build/logs/disk.log; exit 1; }; fi
+	@echo "disk image: $(IMAGE)"

@@ -57,7 +57,7 @@ clone() {  # clone <github repo> <dir> <ref>
 }
 
 prereqs() {
-    apt_need build-essential git autoconf automake cmake pkg-config libsdl2-dev libmbedtls-dev python3-venv libssl-dev unzip curl
+    apt_need build-essential git autoconf automake cmake pkg-config libsdl2-dev libmbedtls-dev python3-venv libssl-dev unzip curl ffmpeg
 }
 
 build_cc65() {

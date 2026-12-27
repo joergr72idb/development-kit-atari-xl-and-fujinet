@@ -36,7 +36,7 @@ clone() {  # clone <github repo> <dir> <ref>
 }
 
 prereqs() {
-    brew install autoconf automake cmake pkgconf sdl2 mbedtls@3
+    brew install autoconf automake cmake pkgconf sdl2 mbedtls@3 ffmpeg
 }
 
 build_cc65() {

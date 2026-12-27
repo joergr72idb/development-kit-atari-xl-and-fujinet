@@ -45,7 +45,8 @@ for pid in $(listeners udp "$NETSIO"); do
     fail=1
 done
 
-# other FujiNet-PCs and the NetSIO port in their fnconfig.ini (empty = 9997)
+# other FujiNet-PCs and the NetSIO port in the config they run with (-c FILE, else fnconfig.ini;
+# empty port = 9997). One with [BOIP] enabled=0 has no NetSIO (e.g. the Amiga kit's RS232 build).
 ps -A -o pid=,args= | while read -r pid cmd; do
     case "$cmd" in
         */run-fujinet*|*check-ports*) continue ;;
@@ -55,7 +56,10 @@ ps -A -o pid=,args= | while read -r pid cmd; do
     esac
     bin=${cmd%% *}
     case "$bin" in /*) dir=$(dirname "$bin") ;; *) dir=$(cd "$(cwd "$pid")" 2>/dev/null && cd "$(dirname "$bin")" && pwd) ;; esac
-    port=$(sed -n '/^\[BOIP\]/,/^\[/ s/^port=\([0-9]*\).*/\1/p' "$dir/fnconfig.ini" 2>/dev/null | head -1)
+    cfg=$(printf '%s\n' "$cmd" | sed -n 's/.* -c \([^ ]*\).*/\1/p')
+    case "$cfg" in "") cfg=$dir/fnconfig.ini ;; /*) ;; *) cfg=$(cwd "$pid")/$cfg ;; esac
+    [ "$(sed -n '/^\[BOIP\]/,/^\[/ s/^enabled=\([0-9]*\).*/\1/p' "$cfg" 2>/dev/null | head -1)" = 0 ] && continue
+    port=$(sed -n '/^\[BOIP\]/,/^\[/ s/^port=\([0-9]*\).*/\1/p' "$cfg" 2>/dev/null | head -1)
     [ -n "$port" ] || port=9997
     if [ "$port" = "$NETSIO" ]; then
         echo "check-ports: another FujiNet-PC (pid $pid, $dir) uses NetSIO port $NETSIO" >&2

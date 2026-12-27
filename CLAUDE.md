@@ -15,8 +15,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - Ports: web UI 127.0.0.1:8000, NetSIO UDP 9997 (Makefile `WEB_PORT`/`NETSIO_PORT`; `make fujinet` writes the
   [BOIP] port into fnconfig.ini). The C64 kit uses 8001 + TCP 1541 - both kits run at the same time (tested).
 - `make fujinet` (and so `make run`) runs `tools/check-ports` first: it refuses when another atari800 holds
-  NETSIO_PORT, another FujiNet-PC is set to it (its fnconfig.ini [BOIP] port, empty = 9997) or WEB_PORT is
-  taken. Reason (2026-11-15): with the Blues BBS running, the kit's FujiNet-PC joined the BBS's atari800;
+  NETSIO_PORT, another FujiNet-PC is set to it (the [BOIP] port of the config it runs with: `-c FILE`, else
+  fnconfig.ini; empty = 9997; skipped with [BOIP] enabled=0, e.g. the Amiga kit's RS232 build - 2026-12-27 it
+  was refused next to that one) or WEB_PORT is taken. Reason (2026-11-15): with the Blues BBS running, the kit's FujiNet-PC joined the BBS's atari800;
   with only the BBS's atari800 stopped, the BBS's run-fujinet restarted its FujiNet-PC, which joined the
   kit's atari800 (black screen). Other ports: `make run NETSIO_PORT=9996 WEB_PORT=8002` (tested 2026-11-15 next to the live BBS: refused without, side by side with them, BBS undisturbed).
 - Restart atari800 only together with FujiNet-PC (`make stop`, then FujiNet-PC first): a new atari800

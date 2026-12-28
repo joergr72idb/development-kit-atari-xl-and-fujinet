@@ -276,6 +276,10 @@ the project folder; from anywhere else: `make DEV=/path/to/this/kit`.
 The layer scrolls by hand (cc65's console goes back to the top line instead) and `rp_exit` waits
 for a key: without a DOS there is nothing to go back to. The cursor keys are CTRL + the arrows.
 
+`make` also writes ld65's label file, `platforms/atari-xl/build/NAME.lbl`: every function and global
+variable of the program with its address, static ones too. The Retro Workbench's inspector reads it
+(code view, watch list); for an agent on `make mcp`: `load_labels` with that file.
+
 ## Disk images: `make disk`
 
 ```sh

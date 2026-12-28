@@ -61,13 +61,14 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   the Makefile) - about 5 s.
 - The breakpoint table joins entries with AND unless `OR` is in between: xl_mcp.py keeps its own
   list and rewrites the table (`B C`, `B cond`, `B OR cond`...). `B` takes no labels (resolved in
-  xl_mcp). Resuming on a breakpoint's address stops there again at once: B OFF, G, B ON first.
+  xl_mcp). Resuming on a breakpoint's address stops there again at once: B OFF, G, B ON first
+  (step out: O instead of G - G into a JSR there made R return from that JSR only, 2026-12-28).
 - `LABELS LOAD/ADD` takes ld65's `-Ln` file but keeps the leading `.`; xl_mcp writes build/mcp/labels.lab
   without the dot and the linker's `__` names, and uses ADD (the OS names stay).
 - fujinet-lib has no debug info: no labels for its functions - break at SIOV $E459, DCB at $0300.
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
-- `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own.
+- `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own. Its Makefile links with `-g -Ln build/NAME.lbl` (2026-12-28): the workbench's inspector takes its names from there; the program itself is byte-identical with and without.
 
 ## Reference library (local, never in git)
 

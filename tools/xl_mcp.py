@@ -442,9 +442,10 @@ class Session:
             raise Error("the monitor refused it: " + bad[0].strip())
         return self.t_breakpoint("list")
 
-    def off_breakpoint(self):
+    def off_breakpoint(self, cmd="G"):
         """stopped on a breakpoint's address: execute that instruction with the table off, else
-        CONT, O and R would stop there again at once"""
+        CONT, O and R would stop there again at once. cmd O: a JSR there as one step (R would
+        only come back from that JSR)"""
         st = self.ctl(op="status")
         m = re.search(r"PC=(\w{4})", st.get("where", ""))
         if st["state"] != "stopped" or not m or not self.bps:
@@ -452,7 +453,7 @@ class Session:
         if not any(f"PC={m.group(1).upper()}" in b["conds"] for b in self.bps):
             return None
         self.mon("B OFF")
-        st = self.ctl(op="resume", cmd="G", wait=5)
+        st = self.ctl(op="resume", cmd=cmd, wait=5)
         self.mon("B ON")
         return st
 
@@ -489,7 +490,7 @@ class Session:
                     break
                 continue
             if cmd == "R":
-                first = self.off_breakpoint()
+                first = self.off_breakpoint("O")
                 if first and first["state"] != "stopped":
                     return json.dumps(self.report(first), indent=1)
             st = self.ctl(op="resume", cmd=cmd, wait=5)

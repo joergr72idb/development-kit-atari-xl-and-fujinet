@@ -92,3 +92,46 @@ unsigned char rp_wait_key(void)
 {
     return key_code(cgetc());           /* the Atari joystick does not type keys */
 }
+
+void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
+{
+    unsigned char x = wherex(), y = wherey();
+
+    if (row < RP_ROWS) {
+        gotoxy(col, row);
+        for (; width && col < RP_COLS; --width, ++col)
+            cputc(*s ? *s++ : ' ');     /* after the last cell cc65's cursor wraps, nothing scrolls */
+        gotoxy(x, y);
+    }
+}
+
+/* the low 16 bits of RTCLOK, counted by the OS in every frame */
+unsigned int rp_clock(void)
+{
+    unsigned char hi, lo;
+
+    do {                                /* the interrupt may count between the two reads */
+        hi = OS.rtclok[1];
+        lo = OS.rtclok[2];
+    } while (hi != OS.rtclok[1]);
+    return ((unsigned int)hi << 8) | lo;
+}
+
+/* joystick in port 1, read from the hardware: the OS does not copy it to STICK0/STRIG0 while the
+   serial bus (disk, FujiNet) is busy */
+unsigned char rp_stick(void)
+{
+    unsigned char j = ~PIA.porta;
+
+    OS.atract = 0;                      /* the OS's screen saver counts keys only, not the stick */
+    if (j & 1) return RP_KEY_UP;
+    if (j & 2) return RP_KEY_DOWN;
+    if (j & 4) return RP_KEY_LEFT;
+    if (j & 8) return RP_KEY_RIGHT;
+    return 0;
+}
+
+unsigned char rp_fire(void)
+{
+    return GTIA_READ.trig0 == 0;
+}

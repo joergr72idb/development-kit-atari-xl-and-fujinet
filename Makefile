@@ -146,6 +146,7 @@ ports:
 stop:
 	@pkill -f "$(DEV)/tools/[r]un-fujinet" || true
 	@pkill -f "$(FUJINET)/[f]ujinet" || true
+	@n=0; while pgrep -f "$(FUJINET)/[f]ujinet" >/dev/null && [ $$n -lt 50 ]; do sleep 0.1; n=$$((n+1)); done
 
 # make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
 # (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing

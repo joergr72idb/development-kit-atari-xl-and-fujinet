@@ -7,6 +7,8 @@
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run          FujiNet-PC + atari800 with build/hello-c.xex (other program: make run XEX=path)
 #   PROGRAM=path      the same as XEX=path, for run, shot and mcp - the name every kit understands
+#                     a disk image (.atr .xfd .atx) boots from atari800's own drive 1, without the FujiNet; make shot
+#                     and make mcp boot a copy, so nothing they do can write to the original
 #   make run JOY=1    the same with joystick 0 on the cursor keys, fire = Space
 #   make stop         stop this kit's FujiNet-PC
 #   make ports        can make shot start? fails when another program holds its ports (FujiNet-PC's
@@ -92,8 +94,16 @@ KBDJOY    := $(if $(filter 1,$(JOY)),-kbdjoy0 -no-kbdjoy1,-no-kbdjoy0 -no-kbdjoy
 # not fall back by itself (it doesn't check that a configured ROM exists): use the built-in AltirraOS.
 XLREV     := $(if $(wildcard $(DEV)/rom/REV02.ROM),,-xl-rev altirra)
 
+# a program is loaded with the FujiNet on the SIO bus; a disk image boots from atari800's own drive 1 instead
+# (the FujiNet would answer as drive 1 too). Tests get a copy of it: a game that saves writes to its disk
+DISK      := $(filter %.atr %.ATR %.xfd %.XFD %.atx %.ATX,$(XEX))
+DISKCOPY  := $(if $(DISK),build/disk$(suffix $(DISK)))
+LOAD       = $(if $(DISK),$(DISK),-netsio $(NETSIO_PORT) -run $(XEX))
+LOADCOPY   = $(if $(DISK),$(DISKCOPY),$(LOAD))
+COPYDISK   = $(if $(DISK),cp '$(DISK)' '$(DISKCOPY)' && chmod u+w '$(DISKCOPY)',:)
+
 run: $(XEX) fujinet
-	$(ATARI800) -config atari800.cfg $(KBDJOY) -xl $(XLREV) -netsio $(NETSIO_PORT) -run $(XEX)
+	$(ATARI800) -config atari800.cfg $(KBDJOY) -xl $(XLREV) $(LOAD)
 
 # headless: no window or sound, input from a playback file (atari800 quits at its end), the screen
 # recorded as video and its last frame saved. A new atari800 never links to a FujiNet-PC that is
@@ -119,9 +129,10 @@ shot: $(XEX) | build
 	@$(MAKE) -s stop
 	@$(MAKE) -s fujinet
 	rm -f build/shot.avi build/shot.png build/shot.txt build/shot.mem
+	@$(COPYDISK)
 	ATARI800_KIT_MEMDUMP=build/shot.mem SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy $(ATARI800) -config atari800.cfg -no-kbdjoy0 -no-kbdjoy1 -xl $(XLREV) \
-	  -netsio $(NETSIO_PORT) -playback build/shot.playback -record-video -vname build/shot.avi \
-	  -run $(XEX) > build/logs/shot.log 2>&1 < /dev/null || true
+	  -playback build/shot.playback -record-video -vname build/shot.avi \
+	  $(LOADCOPY) > build/logs/shot.log 2>&1 < /dev/null || true
 	@$(MAKE) -s stop
 	ffmpeg -loglevel error -sseof -0.2 -i build/shot.avi -update 1 -frames:v 1 -y build/shot.png
 	@if [ -f build/shot.mem ]; then python3 -I tools/xltext.py build/shot.mem build/shot.txt && rm -f build/shot.mem; \
@@ -132,10 +143,11 @@ shot: $(XEX) | build
 # tools/xl_mcp.py. Its start_program restarts atari800 - and FujiNet-PC first (FUJINET_RESTART).
 MCP_HIDDEN  ?=
 MCP_STOPPED ?=
-mcp: $(XEX) fujinet
+mcp: $(XEX) fujinet | build
+	@$(COPYDISK)
 	FUJINET_RESTART='$(MAKE) -s stop && $(MAKE) -s fujinet NETSIO_PORT=$(NETSIO_PORT) WEB_PORT=$(WEB_PORT)' \
 	python3 tools/xl_ctl.py $(if $(MCP_HIDDEN),--hidden) $(if $(MCP_STOPPED),--stopped) -- \
-	  $(ATARI800) -config atari800.cfg $(KBDJOY) -xl $(XLREV) -netsio $(NETSIO_PORT) -run $(XEX)
+	  $(ATARI800) -config atari800.cfg $(KBDJOY) -xl $(XLREV) $(LOADCOPY)
 
 # only this kit's instance (matched by its path), never other projects' FujiNet-PC
 # ([f]ujinet: the regex still matches the process, but not the recipe shell, whose command line holds the pattern)

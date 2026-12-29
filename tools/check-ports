@@ -55,12 +55,15 @@ ps -A -o pid=,args= | while read -r pid cmd; do
         *) continue ;;
     esac
     bin=${cmd%% *}
+    # the program itself, not another one with .../fujinet among its arguments (the C64 kit's check runs such an awk)
+    case "$bin" in fujinet|*/fujinet) ;; *) continue ;; esac
     case "$bin" in /*) dir=$(dirname "$bin") ;; *) dir=$(cd "$(cwd "$pid")" 2>/dev/null && cd "$(dirname "$bin")" && pwd) ;; esac
     cfg=$(printf '%s\n' "$cmd" | sed -n 's/.* -c \([^ ]*\).*/\1/p')
     case "$cfg" in "") cfg=$dir/fnconfig.ini ;; /*) ;; *) cfg=$(cwd "$pid")/$cfg ;; esac
     [ "$(sed -n '/^\[BOIP\]/,/^\[/ s/^enabled=\([0-9]*\).*/\1/p' "$cfg" 2>/dev/null | head -1)" = 0 ] && continue
     port=$(sed -n '/^\[BOIP\]/,/^\[/ s/^port=\([0-9]*\).*/\1/p' "$cfg" 2>/dev/null | head -1)
     [ -n "$port" ] || port=9997
+    kill -0 "$pid" 2>/dev/null || [ -n "$(args "$pid")" ] || continue     # gone since ps listed it
     if [ "$port" = "$NETSIO" ]; then
         echo "check-ports: another FujiNet-PC (pid $pid, $dir) uses NetSIO port $NETSIO" >&2
         echo "             (it would join our atari800 - stop it, with its restart loop)" >&2

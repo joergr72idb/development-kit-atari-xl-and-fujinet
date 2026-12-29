@@ -482,9 +482,13 @@ class Session:
             raise Error("mode: into, over or out")
         st = None
         for _ in range(max(1, min(int(count), 1000))):
-            if cmd == "O" and self.at_breakpoint():     # step over without stopping here again
+            if mode == "over":
+                # atari800's O waits behind a branch too: a taken one never comes there. So O for a JSR only
+                jsr = re.search(r"PC=\w{4}: 20 ", self.ctl(op="status").get("where", ""))
+                cmd = "O" if jsr else "G"
+            if mode == "over" and self.at_breakpoint():     # step over without stopping here again
                 self.mon("B OFF")
-                st = self.ctl(op="resume", cmd="O", wait=5)
+                st = self.ctl(op="resume", cmd=cmd, wait=5)
                 self.mon("B ON")
                 if st["state"] != "stopped":
                     break

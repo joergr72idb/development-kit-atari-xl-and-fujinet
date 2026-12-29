@@ -75,6 +75,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 
 - `make new` network (2026-12-29): `core/rp_net.h/.c/.mk`; `rp_net.mk` sets NETWORK when a core file includes rp_net.h and rewrites `build/network` when that changes. Test: the workbench's `platform/test/net.c` as core/main.c with `net_server.py`.
 - `make stop` waits until FujiNet-PC is gone (2026-12-29): before, a second `make shot` right after the first saw the dying one and started none - every network call failed.
+- xl_mcp.py `step` over (2026-12-29): atari800's `O` puts its stop behind a branch too, a taken one never comes there: `O` is used for a JSR only, else `G`.
+  Entering the monitor (any command while it runs) makes atari800 forget an `O` that is still waiting.
+- check-ports (2026-12-29): another program with `.../fujinet` among its arguments (the C64 kit's check runs such an awk) was taken for a FujiNet-PC; now the program's own name counts.
 
 ## Reference library (local, never in git)
 

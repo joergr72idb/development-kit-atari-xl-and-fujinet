@@ -289,6 +289,10 @@ for a key: without a DOS there is nothing to go back to. The cursor keys are CTR
 variable of the program with its address, static ones too. The Retro Workbench's inspector reads it
 (code view, watch list); for an agent on `make mcp`: `load_labels` with that file.
 
+`build/NAME.lines` (since 2026-12-29) says which C line every address of the program belongs to: the Retro Workbench's
+inspector shows the line and takes `main.c:24` as a breakpoint. `tools/clines.py` writes it at every build, from ld65's debug file;
+the program itself is the same without it.
+
 ## Disk images: `make disk`
 
 ```sh

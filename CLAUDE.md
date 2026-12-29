@@ -84,6 +84,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   XL Intern; pages in its header). Checked with a program that writes 48 registers: all 48 as written, read_memory gives none of them.
   DLISTL/H is where ANTIC stands, not what was written; colours lose bit 0. `set_register` = the monitor's SETA.. (name/value as in the Apple II and QL kits).
 - `write_memory` (2026-12-29): the monitor cuts a line off at 128 characters without a word; before, only the first 40 bytes arrived. Now in pieces of 16.
+- The monitor stops BEFORE an instruction that a `write:`/`read:`/condition catches, and would again at the next CONT (until v1.12 Continue never got away from there,
+  2026-12-29): `off_breakpoint` runs that instruction with the table off. `self.fresh` = the PC a step, pause, SETPC or restore led to: that one has not been reported yet, so CONT may stop there.
 - `freeze`/`restore` (2026-12-29): the monitor's own SAVESTATE/LOADSTATE, no patch. Measured: memory, registers, ANTIC, GTIA identical after a
   restore, also in the middle of a frame; POKEY's random numbers go on differently. The monitor takes no blanks in names: build/mcp/state.tmp.
 

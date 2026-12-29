@@ -80,6 +80,7 @@ class Session:
         self.by_addr = {}                   # address -> name
         self.label_file = None
         self.bps = []                       # {"id", "conds", "what"}
+        self.fresh = None                   # the PC a step, a pause or SETPC led to: its instruction has not stopped us yet
         self.next_id = 1
 
     # ---- xl_ctl.py ---------------------------------------------------------------------------
@@ -354,6 +355,8 @@ class Session:
 
     def run_input(self, entries):
         out = []
+        self.off_breakpoint()                           # stopped by one: the input lets it run on from there
+        self.fresh = None
         for i in range(0, len(entries), 200):           # the queue holds 256 entries
             st = self.ctl(op="input", entries=entries[i:i + 200])
             out = st
@@ -448,20 +451,31 @@ class Session:
             raise Error("the monitor refused it: " + bad[0].strip())
         return self.t_breakpoint("list")
 
-    def off_breakpoint(self, cmd="G"):
-        """stopped on a breakpoint's address: execute that instruction with the table off, else
-        CONT, O and R would stop there again at once. cmd O: a JSR there as one step (R would
-        only come back from that JSR)"""
-        st = self.ctl(op="status")
+    def pc(self, st):
         m = re.search(r"PC=(\w{4})", st.get("where", ""))
-        if st["state"] != "stopped" or not m or not self.bps:
-            return None
-        if not any(f"PC={m.group(1).upper()}" in b["conds"] for b in self.bps):
-            return None
+        return m.group(1).upper() if st["state"] == "stopped" and m else None
+
+    def watching(self):
+        """is there a breakpoint that looks at more than the PC (write:, read:, A=3)?"""
+        return any(not c.startswith("PC=") for b in self.bps for c in b["conds"])
+
+    def without_table(self, cmd):
         self.mon("B OFF")
         st = self.ctl(op="resume", cmd=cmd, wait=5)
         self.mon("B ON")
         return st
+
+    def off_breakpoint(self, cmd="G"):
+        """stopped by a breakpoint: execute that instruction with the table off, else CONT, O and R would stop
+        there again at once (the monitor stops before the instruction, before the write of a write: too). Where a
+        step or a pause has led to, a write: has not reported yet: it does. cmd O: a JSR there as one step (R
+        would only come back from that JSR)"""
+        pc = self.pc(self.ctl(op="status"))
+        if not pc or not self.bps:
+            return None
+        if not self.at_breakpoint() and not (self.watching() and self.fresh != pc):
+            return None
+        return self.without_table(cmd)
 
     def t_wait_for_stop(self, timeout_ms=5000):
         st = self.ctl(op="wait_stop", timeout=max(0, min(int(timeout_ms), 120000)))
@@ -469,18 +483,21 @@ class Session:
 
     def t_continue(self):
         st = self.off_breakpoint()
+        self.fresh = None
         if st and st["state"] != "stopped":
             return json.dumps(self.report(st))
         return json.dumps(self.report(self.ctl(op="resume", cmd="CONT", wait=0.3)))
 
     def t_pause(self):
-        return json.dumps(self.report(self.ctl(op="pause")), indent=1)
+        ran = self.ctl(op="status")["state"] != "stopped"
+        st = self.ctl(op="pause")
+        if ran:
+            self.fresh = self.pc(st)
+        return json.dumps(self.report(st), indent=1)
 
     def at_breakpoint(self):
-        st = self.ctl(op="status")
-        m = re.search(r"PC=(\w{4})", st.get("where", ""))
-        return st["state"] == "stopped" and m is not None and \
-            any(f"PC={m.group(1).upper()}" in b["conds"] for b in self.bps)
+        pc = self.pc(self.ctl(op="status"))
+        return pc is not None and any(f"PC={pc}" in b["conds"] for b in self.bps)
 
     def t_step(self, count=1, mode="into"):
         cmd = {"into": "G", "over": "O", "out": "R"}.get(mode)
@@ -492,10 +509,9 @@ class Session:
                 # atari800's O waits behind a branch too: a taken one never comes there. So O for a JSR only
                 jsr = re.search(r"PC=\w{4}: 20 ", self.ctl(op="status").get("where", ""))
                 cmd = "O" if jsr else "G"
-            if mode == "over" and self.at_breakpoint():     # step over without stopping here again
-                self.mon("B OFF")
-                st = self.ctl(op="resume", cmd=cmd, wait=5)
-                self.mon("B ON")
+            # one instruction, without a write: stopping before it; over: without stopping here again
+            if (cmd == "G" and self.watching()) or (mode == "over" and self.at_breakpoint()):
+                st = self.without_table(cmd)
                 if st["state"] != "stopped":
                     break
                 continue
@@ -506,6 +522,7 @@ class Session:
             st = self.ctl(op="resume", cmd=cmd, wait=5)
             if st["state"] != "stopped":
                 break
+        self.fresh = self.pc(st) if cmd == "G" else None     # over and out can end at a breakpoint on the way
         return json.dumps(self.report(st), indent=1)
 
     def t_set_register(self, name, value):
@@ -520,6 +537,8 @@ class Session:
         out = self.mon(f"SET{n} {v:X}", "SHOW")[0]              # SHOW: where it stands now
         if "nvalid" in out:
             raise Error("the monitor refused it: " + out.strip())
+        if n == "PC":
+            self.fresh = f"{v:04X}"
         return self.t_registers()
 
     def t_chips(self):
@@ -587,6 +606,7 @@ class Session:
             raise Error(f"{path} is no whole state file of atari800")
         shutil.copyfile(path, os.path.join(KIT, tmp))
         out = self.mon(f"LOADSTATE {tmp}", "SHOW")[0]       # SHOW: where it stands now
+        self.fresh = self.pc(self.ctl(op="status"))
         os.unlink(os.path.join(KIT, tmp))
         if ": OK" not in out:
             raise Error("atari800 could not read it: " + out.strip()[-200:])

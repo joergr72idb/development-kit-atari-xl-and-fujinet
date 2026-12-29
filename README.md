@@ -170,6 +170,7 @@ The kit's `.mcp.json` registers the server as `atari-xl` for Claude Code started
 |---|---|
 | `screen_text`, `screenshot`, `type_text`, `press_key`, `joystick`, `run_frames`, `quit` | the Atari as a user sees it. `screen_text` reads the text lines from memory through ANTIC's display list; keys with Shift/Control, START/SELECT/OPTION, both joysticks with fire; `run_frames` counts emulated frames |
 | `registers`, `read_memory`, `write_memory`, `disassemble`, `history` | addresses as `$2000`, `0x2000`, `#8192` or a label (`main` = cc65's `_main`); the disassembly with OS names (`CH`, `DDEVIC`) and the program's labels; `history` = the last 64 instructions |
+| `freeze`, `restore` | the whole Atari into a file and back (atari800's own state file), running or stopped, also in an atari800 started later; not in it: what is on the disks, and the FujiNet's connections |
 | `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | execute (`addr`), memory read/write (`watch`: `write:$2FC`) and register conditions (`A=3`); `step` into / over (a JSR as one) / out (to the RTS) |
 | `start_program`, `load_labels` | restart atari800 (and FujiNet-PC) stopped at power-on, load labels, run to `main` |
 | `monitor` | any other command of atari800's monitor (`DLIST`, `ANTIC`, `POKEY`, `STACK`, ...) |

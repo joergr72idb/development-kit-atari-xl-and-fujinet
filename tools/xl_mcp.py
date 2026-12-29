@@ -11,12 +11,15 @@ Addresses: $2000, 0x2000, 2000h, #8192 (decimal), or a label (main = cc65's _mai
 load_labels or start_program).
 """
 import base64
+import gzip
 import json
 import os
 import re
+import shutil
 import socket
 import sys
 import time
+import zlib
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(KIT, "build", "mcp")
@@ -529,6 +532,45 @@ class Session:
         out["notes"] = notes
         return json.dumps(out, indent=1)
 
+    def state_file(self, path):
+        if path and not os.path.isabs(path):
+            raise Error("path: a full path, please")
+        return path or os.path.join(KIT, "build", "mcp", "freeze.a8s")
+
+    def t_freeze(self, path=None):
+        """atari800's own state file. The monitor takes no blanks in a name: written beside it, then moved"""
+        path, tmp = self.state_file(path), "build/mcp/state.tmp"
+        full = os.path.join(KIT, tmp)
+        if not os.path.isdir(os.path.dirname(path)):
+            raise Error(f"the folder {os.path.dirname(path)} does not exist")
+        if os.path.exists(full):
+            os.unlink(full)
+        out = self.mon(f"SAVESTATE {tmp}")[0]
+        if ": OK" not in out or not os.path.exists(full):
+            raise Error("atari800 could not save its state: " + out.strip()[-200:])
+        shutil.move(full, path)
+        return json.dumps(dict(self.report(self.ctl(op="status")), saved=path, bytes=os.path.getsize(path)))
+
+    def t_restore(self, path=None):
+        path, tmp = self.state_file(path), "build/mcp/state.tmp"
+        try:                                # looked at first: a bad file would leave half a machine
+            with gzip.open(path, "rb") as f:
+                good = f.read(8) == b"ATARI800"
+                while f.read(1 << 16):
+                    pass
+        except FileNotFoundError:
+            raise Error(f"{path} does not exist: freeze first")
+        except (OSError, EOFError, zlib.error):
+            good = False
+        if not good:
+            raise Error(f"{path} is no whole state file of atari800")
+        shutil.copyfile(path, os.path.join(KIT, tmp))
+        out = self.mon(f"LOADSTATE {tmp}", "SHOW")[0]       # SHOW: where it stands now
+        os.unlink(os.path.join(KIT, tmp))
+        if ": OK" not in out:
+            raise Error("atari800 could not read it: " + out.strip()[-200:])
+        return json.dumps(dict(self.report(self.ctl(op="status")), restored=path))
+
     def t_monitor(self, command):
         if command.split() and command.split()[0].upper() in ("CONT", "G", "O", "R", "QUIT", "EXIT",
                                                                "COLDSTART", "WARMSTART"):
@@ -581,6 +623,11 @@ TOOLS = [
     ("start_program", "Restart atari800 (and FujiNet-PC) with the program of make mcp, stopped at "
      "power-on; load labels; run to break_at (default main; 'start' = stay at power-on).",
      {"labels": {"type": "string"}, "break_at": {"type": "string"}, "timeout_ms": {"type": "integer"}}),
+    ("freeze", "Save the whole Atari in a file: memory, registers, chips, the picture's position. It stays running or "
+               "stopped as it was. Not in it: what is on the disks, and the FujiNet's connections.",
+     {"path": {"type": "string", "description": "full path (default: the kit's build/mcp/freeze.a8s)"}}),
+    ("restore", "Bring back what freeze saved, also in an atari800 started later. Breakpoints stay as they are now.",
+     {"path": {"type": "string"}}),
     ("monitor", "Any other command of atari800's monitor (e.g. 'DLIST', 'ANTIC', 'GTIA', 'POKEY', "
      "'PIA', 'STACK', 'JUMPS', 'SSTR 2000 3FFF HELLO').", {"command": {"type": "string"}}, ["command"]),
     ("quit", "Close atari800.", {}),

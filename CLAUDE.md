@@ -80,6 +80,10 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - check-ports (2026-12-29): another program with `.../fujinet` among its arguments (the C64 kit's check runs such an awk) was taken for a FujiNet-PC; now the program's own name counts.
 - Disk images as PROGRAM (2026-12-29): `DISK`/`LOAD`/`LOADCOPY` in the Makefile: no -netsio, atari800's own drive, shot and mcp boot
   build/disk.atr (a copy). `make -n mcp` really starts it: the recipe line contains $(MAKE).
+- `chips` (2026-12-29): tools/xl_chips.py turns the monitor's ANTIC/GTIA/POKEY/PIA lists into JSON with address, shadow, meaning (Profibuch,
+  XL Intern; pages in its header). Checked with a program that writes 48 registers: all 48 as written, read_memory gives none of them.
+  DLISTL/H is where ANTIC stands, not what was written; colours lose bit 0. `set_register` = the monitor's SETA.. (name/value as in the Apple II and QL kits).
+- `write_memory` (2026-12-29): the monitor cuts a line off at 128 characters without a word; before, only the first 40 bytes arrived. Now in pieces of 16.
 - `freeze`/`restore` (2026-12-29): the monitor's own SAVESTATE/LOADSTATE, no patch. Measured: memory, registers, ANTIC, GTIA identical after a
   restore, also in the middle of a frame; POKEY's random numbers go on differently. The monitor takes no blanks in names: build/mcp/state.tmp.
 

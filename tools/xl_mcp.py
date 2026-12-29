@@ -21,6 +21,8 @@ import sys
 import time
 import zlib
 
+import xl_chips
+
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(KIT, "build", "mcp")
 SOCK = os.path.join(DIR, "ctl.sock")
@@ -212,7 +214,8 @@ class Session:
         if not bs:
             raise Error("no bytes")
         a = self.addr(addr)
-        self.mon(f"C {a:04X} " + " ".join(f"{b:02X}" for b in bs))
+        # in short pieces: the monitor cuts a long line off without a word
+        self.mon(*(f"C {(a + i) & 0xFFFF:04X} " + " ".join(f"{b:02X}" for b in bs[i:i + 16]) for i in range(0, len(bs), 16)))
         return f"{len(bs)} bytes written at ${a:04X}"
 
     def t_disassemble(self, addr=None, count=16):
@@ -505,6 +508,24 @@ class Session:
                 break
         return json.dumps(self.report(st), indent=1)
 
+    def t_set_register(self, name, value):
+        n = str(name).strip().upper()
+        if n not in REGISTERS:
+            raise Error(f"registers: {', '.join(REGISTERS)}")
+        if self.ctl(op="status")["state"] != "stopped":
+            raise Error("the Atari is running: pause first, or set a breakpoint")
+        v, top = self.addr(value), 0xFFFF if n == "PC" else 1 if n in FLAGS else 0xFF
+        if v > top:
+            raise Error(f"{n} takes ${top:X} at most")
+        out = self.mon(f"SET{n} {v:X}", "SHOW")[0]              # SHOW: where it stands now
+        if "nvalid" in out:
+            raise Error("the monitor refused it: " + out.strip())
+        return self.t_registers()
+
+    def t_chips(self):
+        st = self.ctl(op="status")["state"]
+        return json.dumps({"state": st, "chips": xl_chips.describe(self.mon(*(c[0] for c in xl_chips.CHIPS)))}, indent=1)
+
     def t_history(self):
         return self.mon("H")[0].strip()
 
@@ -585,6 +606,8 @@ class Session:
         return "atari800 is closing"
 
 
+FLAGS = ("N", "V", "D", "I", "Z", "C")
+REGISTERS = ("PC", "A", "X", "Y", "S") + FLAGS
 ADDR = {"type": "string", "description": "$2000, 0x2000, 2000h, #8192 or a label (main)"}
 TOOLS = [
     ("status", "State (running or stopped at ...), registers when stopped, breakpoints, labels.", {}),
@@ -602,6 +625,11 @@ TOOLS = [
       "frames": {"type": "integer", "description": "how long (10)"}, "port": {"type": "integer", "description": "0 or 1"}}),
     ("run_frames", "Let the Atari run exactly N frames (50 = 1 s PAL).", {"frames": {"type": "integer"}}),
     ("registers", "A X Y S P PC and the next instruction.", {}),
+    ("set_register", "Set a register or a flag (0 or 1) while stopped. With PC the program goes on somewhere else, e.g. behind "
+     "an instruction to skip it once.",
+     {"name": {"type": "string", "enum": list(REGISTERS)}, "value": ADDR}, ["name", "value"]),
+    ("chips", "What the program has written into ANTIC, GTIA, POKEY and PIA, with its meaning (JSON). Most of these registers "
+     "cannot be read back through read_memory: their addresses answer with something else.", {}),
     ("read_memory", "A hex dump.", {"addr": ADDR, "length": {"type": "integer", "description": "bytes (64)"}}, ["addr"]),
     ("write_memory", "Write bytes.", {"addr": ADDR, "data": {"type": "string", "description": "hex, e.g. 'a9 00'"}}, ["addr", "data"]),
     ("disassemble", "Disassemble from an address (default PC), with OS and program labels.",

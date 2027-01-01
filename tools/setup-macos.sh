@@ -90,7 +90,9 @@ build_fujinet_pc() {
     clone FujiNetWIFI/fujinet-firmware fujinet-firmware "$FUJINET_TAG"
     git -C "$SRC/fujinet-firmware" submodule update -q --init --recursive
     # Python venv inside the kit instead of ~/.platformio
-    ( cd "$SRC/fujinet-firmware" && MBEDTLS_ROOT_DIR="$(brew --prefix mbedtls@3)" \
+    # v1.6.1 looks for libmbedtls.a in MBEDTLS_ROOT_DIR itself, not in its lib/: CMAKE_PREFIX_PATH finds it there
+    mbedtls="$(brew --prefix mbedtls@3)"
+    ( cd "$SRC/fujinet-firmware" && MBEDTLS_ROOT_DIR="$mbedtls" CMAKE_PREFIX_PATH="$mbedtls" \
         ./build.sh -c -y -p ATARI -V "$K/build/venv-fujinet" ) >"$LOG/fujinet-pc.log" 2>&1
     # keep the SD card and settings of an existing install
     if [ -d "$OPT/fujinet-pc" ]; then
